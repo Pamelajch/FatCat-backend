@@ -24,3 +24,6 @@
 - 正式加入api controller  #ajax(2-2) 3:06:33 https://youtu.be/xCRcGcv62XU?si=P5uF1O6Dmr9ylLGD&t=11193
 - 設定CORS #ajax(3-2) 30:46 https://youtu.be/9G_A_xkI0SY?si=eCql-TU9KlLdp_hu&t=1846
 - 限縮CORS開放對象  #ajax(3-2) 54:59 https://youtu.be/9G_A_xkI0SY?si=33HUQFonW_hPj_IY&t=3299
+- 建立 Web Api專案 #ajax(2-2) 1:50:17 https://youtu.be/xCRcGcv62XU?si=KHrsuxpOvkpmDIwD&t=6617
+  ![image](https://github.com/user-attachments/assets/2e25fef7-a021-420e-902b-2e61de9ef81c)
+
