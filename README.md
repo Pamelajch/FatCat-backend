@@ -11,10 +11,7 @@
 ### 資料庫名稱：TeamDb2
 
 ### 記得到appsettings.json 更改資料庫連線設定名稱
-
- 
-
-![image.png](attachment:0da96ccf-3bd2-4430-bf4f-50b2974d5b8f:image.png)
+![image](https://github.com/user-attachments/assets/3cfd4eb0-0658-406a-b5e0-891065fba0c0)
 
 ### program.cs已經設定好
 
