@@ -1,3 +1,7 @@
+###注意! appsetting.json資料庫連線字串有錯，這個錯誤會在第一次合併後修正
+![image](https://github.com/user-attachments/assets/8851eb2b-5d68-4d35-8cc2-5fca2bc627ef)
+
+
 ### 大家的分支：
 
 **yy—玥彤**
