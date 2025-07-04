@@ -11,47 +11,47 @@ namespace api_backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class SettingsController : ControllerBase
+    public class AdminsLogsController : ControllerBase
     {
         private readonly TeamDb2Context _context;
 
-        public SettingsController(TeamDb2Context context)
+        public AdminsLogsController(TeamDb2Context context)
         {
             _context = context;
         }
 
-        // GET: api/Settings
+        // GET: api/Logs
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Setting>>> GetSettings()
+        public async Task<ActionResult<IEnumerable<Log>>> GetLogs()
         {
-            return await _context.Settings.ToListAsync();
+            return await _context.Logs.ToListAsync();
         }
 
-        // GET: api/Settings/5
+        // GET: api/Logs/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Setting>> GetSetting(int id)
+        public async Task<ActionResult<Log>> GetLog(int id)
         {
-            var setting = await _context.Settings.FindAsync(id);
+            var log = await _context.Logs.FindAsync(id);
 
-            if (setting == null)
+            if (log == null)
             {
                 return NotFound();
             }
 
-            return setting;
+            return log;
         }
 
-        // PUT: api/Settings/5
+        // PUT: api/Logs/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutSetting(int id, Setting setting)
+        public async Task<IActionResult> PutLog(int id, Log log)
         {
-            if (id != setting.SettingId)
+            if (id != log.LogId)
             {
                 return BadRequest();
             }
 
-            _context.Entry(setting).State = EntityState.Modified;
+            _context.Entry(log).State = EntityState.Modified;
 
             try
             {
@@ -59,7 +59,7 @@ namespace api_backend.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                if (!SettingExists(id))
+                if (!LogExists(id))
                 {
                     return NotFound();
                 }
@@ -72,36 +72,36 @@ namespace api_backend.Controllers
             return NoContent();
         }
 
-        // POST: api/Settings
+        // POST: api/Logs
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<Setting>> PostSetting(Setting setting)
+        public async Task<ActionResult<Log>> PostLog(Log log)
         {
-            _context.Settings.Add(setting);
+            _context.Logs.Add(log);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction("GetSetting", new { id = setting.SettingId }, setting);
+            return CreatedAtAction("GetLog", new { id = log.LogId }, log);
         }
 
-        // DELETE: api/Settings/5
+        // DELETE: api/Logs/5
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteSetting(int id)
+        public async Task<IActionResult> DeleteLog(int id)
         {
-            var setting = await _context.Settings.FindAsync(id);
-            if (setting == null)
+            var log = await _context.Logs.FindAsync(id);
+            if (log == null)
             {
                 return NotFound();
             }
 
-            _context.Settings.Remove(setting);
+            _context.Logs.Remove(log);
             await _context.SaveChangesAsync();
 
             return NoContent();
         }
 
-        private bool SettingExists(int id)
+        private bool LogExists(int id)
         {
-            return _context.Settings.Any(e => e.SettingId == id);
+            return _context.Logs.Any(e => e.LogId == id);
         }
     }
 }

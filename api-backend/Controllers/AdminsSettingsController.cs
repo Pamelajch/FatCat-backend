@@ -11,47 +11,47 @@ namespace api_backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ReviewReportsController : ControllerBase
+    public class AdminsSettingsController : ControllerBase
     {
         private readonly TeamDb2Context _context;
 
-        public ReviewReportsController(TeamDb2Context context)
+        public AdminsSettingsController(TeamDb2Context context)
         {
             _context = context;
         }
 
-        // GET: api/ReviewReports
+        // GET: api/Settings
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ReviewReport>>> GetReviewReports()
+        public async Task<ActionResult<IEnumerable<Setting>>> GetSettings()
         {
-            return await _context.ReviewReports.ToListAsync();
+            return await _context.Settings.ToListAsync();
         }
 
-        // GET: api/ReviewReports/5
+        // GET: api/Settings/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<ReviewReport>> GetReviewReport(int id)
+        public async Task<ActionResult<Setting>> GetSetting(int id)
         {
-            var reviewReport = await _context.ReviewReports.FindAsync(id);
+            var setting = await _context.Settings.FindAsync(id);
 
-            if (reviewReport == null)
+            if (setting == null)
             {
                 return NotFound();
             }
 
-            return reviewReport;
+            return setting;
         }
 
-        // PUT: api/ReviewReports/5
+        // PUT: api/Settings/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutReviewReport(int id, ReviewReport reviewReport)
+        public async Task<IActionResult> PutSetting(int id, Setting setting)
         {
-            if (id != reviewReport.ReportId)
+            if (id != setting.SettingId)
             {
                 return BadRequest();
             }
 
-            _context.Entry(reviewReport).State = EntityState.Modified;
+            _context.Entry(setting).State = EntityState.Modified;
 
             try
             {
@@ -59,7 +59,7 @@ namespace api_backend.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                if (!ReviewReportExists(id))
+                if (!SettingExists(id))
                 {
                     return NotFound();
                 }
@@ -72,36 +72,36 @@ namespace api_backend.Controllers
             return NoContent();
         }
 
-        // POST: api/ReviewReports
+        // POST: api/Settings
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<ReviewReport>> PostReviewReport(ReviewReport reviewReport)
+        public async Task<ActionResult<Setting>> PostSetting(Setting setting)
         {
-            _context.ReviewReports.Add(reviewReport);
+            _context.Settings.Add(setting);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction("GetReviewReport", new { id = reviewReport.ReportId }, reviewReport);
+            return CreatedAtAction("GetSetting", new { id = setting.SettingId }, setting);
         }
 
-        // DELETE: api/ReviewReports/5
+        // DELETE: api/Settings/5
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteReviewReport(int id)
+        public async Task<IActionResult> DeleteSetting(int id)
         {
-            var reviewReport = await _context.ReviewReports.FindAsync(id);
-            if (reviewReport == null)
+            var setting = await _context.Settings.FindAsync(id);
+            if (setting == null)
             {
                 return NotFound();
             }
 
-            _context.ReviewReports.Remove(reviewReport);
+            _context.Settings.Remove(setting);
             await _context.SaveChangesAsync();
 
             return NoContent();
         }
 
-        private bool ReviewReportExists(int id)
+        private bool SettingExists(int id)
         {
-            return _context.ReviewReports.Any(e => e.ReportId == id);
+            return _context.Settings.Any(e => e.SettingId == id);
         }
     }
 }

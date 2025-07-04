@@ -11,47 +11,47 @@ namespace api_backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class LogsController : ControllerBase
+    public class AdminsReviewReportsController : ControllerBase
     {
         private readonly TeamDb2Context _context;
 
-        public LogsController(TeamDb2Context context)
+        public AdminsReviewReportsController(TeamDb2Context context)
         {
             _context = context;
         }
 
-        // GET: api/Logs
+        // GET: api/ReviewReports
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Log>>> GetLogs()
+        public async Task<ActionResult<IEnumerable<ReviewReport>>> GetReviewReports()
         {
-            return await _context.Logs.ToListAsync();
+            return await _context.ReviewReports.ToListAsync();
         }
 
-        // GET: api/Logs/5
+        // GET: api/ReviewReports/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Log>> GetLog(int id)
+        public async Task<ActionResult<ReviewReport>> GetReviewReport(int id)
         {
-            var log = await _context.Logs.FindAsync(id);
+            var reviewReport = await _context.ReviewReports.FindAsync(id);
 
-            if (log == null)
+            if (reviewReport == null)
             {
                 return NotFound();
             }
 
-            return log;
+            return reviewReport;
         }
 
-        // PUT: api/Logs/5
+        // PUT: api/ReviewReports/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutLog(int id, Log log)
+        public async Task<IActionResult> PutReviewReport(int id, ReviewReport reviewReport)
         {
-            if (id != log.LogId)
+            if (id != reviewReport.ReportId)
             {
                 return BadRequest();
             }
 
-            _context.Entry(log).State = EntityState.Modified;
+            _context.Entry(reviewReport).State = EntityState.Modified;
 
             try
             {
@@ -59,7 +59,7 @@ namespace api_backend.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                if (!LogExists(id))
+                if (!ReviewReportExists(id))
                 {
                     return NotFound();
                 }
@@ -72,36 +72,36 @@ namespace api_backend.Controllers
             return NoContent();
         }
 
-        // POST: api/Logs
+        // POST: api/ReviewReports
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<Log>> PostLog(Log log)
+        public async Task<ActionResult<ReviewReport>> PostReviewReport(ReviewReport reviewReport)
         {
-            _context.Logs.Add(log);
+            _context.ReviewReports.Add(reviewReport);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction("GetLog", new { id = log.LogId }, log);
+            return CreatedAtAction("GetReviewReport", new { id = reviewReport.ReportId }, reviewReport);
         }
 
-        // DELETE: api/Logs/5
+        // DELETE: api/ReviewReports/5
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteLog(int id)
+        public async Task<IActionResult> DeleteReviewReport(int id)
         {
-            var log = await _context.Logs.FindAsync(id);
-            if (log == null)
+            var reviewReport = await _context.ReviewReports.FindAsync(id);
+            if (reviewReport == null)
             {
                 return NotFound();
             }
 
-            _context.Logs.Remove(log);
+            _context.ReviewReports.Remove(reviewReport);
             await _context.SaveChangesAsync();
 
             return NoContent();
         }
 
-        private bool LogExists(int id)
+        private bool ReviewReportExists(int id)
         {
-            return _context.Logs.Any(e => e.LogId == id);
+            return _context.ReviewReports.Any(e => e.ReportId == id);
         }
     }
 }
