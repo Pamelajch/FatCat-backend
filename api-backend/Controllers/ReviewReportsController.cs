@@ -11,11 +11,11 @@ namespace api_backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class AdminsReviewReportsController : ControllerBase
+    public class ReviewReportsController : ControllerBase
     {
         private readonly TeamDb2Context _context;
 
-        public AdminsReviewReportsController(TeamDb2Context context)
+        public ReviewReportsController(TeamDb2Context context)
         {
             _context = context;
         }

@@ -34,4 +34,6 @@ public partial class Product
     public bool StockAlert { get; set; }
 
     public int? LowerthanAlert { get; set; }
+
+    public virtual ICollection<Review> Reviews { get; set; } //這是產品評論要用的~ by rr
 }

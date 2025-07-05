@@ -30,4 +30,7 @@ public partial class User
     public DateTime? LastLogin { get; set; }
 
     public string PicPath { get; set; }
+
+    public virtual ICollection<Review> Reviews { get; set; } //這是產品評論要用的~ by rr
+
 }

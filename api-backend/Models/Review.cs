@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace api_backend.Models;
 
@@ -11,7 +12,15 @@ public partial class Review
 
     public int UserId { get; set; }
 
+    [ForeignKey("Product")]
     public int ProductsId { get; set; }
+
+    // 【關鍵的導覽屬性】
+    // 告訴 EF Core，這則評論關聯到「一個」使用者
+    public virtual User User { get; set; }
+
+    // 告訴 EF Core，這則評論關聯到「一個」商品
+    public virtual Product Product { get; set; }
 
     public int Rating { get; set; }
 
@@ -25,5 +34,10 @@ public partial class Review
 
     public int? AdminId { get; set; }
 
+    // * Admin
+    public virtual Admin Admin { get; set; }
     public DateTime? RespondedAt { get; set; }
+
+    // 告訴 EF Core，一則 Review 可以擁有多筆 ReviewAttachment
+    public virtual ICollection<ReviewAttachment> ReviewAttachments { get; set; }
 }
