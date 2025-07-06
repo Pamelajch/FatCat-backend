@@ -13,6 +13,6 @@ namespace api_backend.rrDOTs
         public string? Comment { get; set; }
 
         // 讓前端可以透過 form-data 的形式上傳一或多個檔
-        public List<IFormFile> Files { get; set; }
+        public List<IFormFile>? Files { get; set; }
     }
 }
