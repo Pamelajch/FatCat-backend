@@ -1,0 +1,16 @@
+﻿using Microsoft.EntityFrameworkCore;
+using api_backend.Models;
+using api_backend.Models.DTO;
+
+
+namespace api_backend.Services
+{
+    public interface IAuthService
+    {
+        //定義 LoginAsync 方法 - 接受LoginRequestDTO（包含Email和Password），回傳LoginResponseDTO（可能為null，表示登入失敗）
+        Task<LoginResponseDTO?> LoginAsync(LoginRequestDTO request);
+        //定義 RegisterAsync 方法 - 接受RegisterRequestDTO（包含註冊資訊），回傳bool（true表示註冊成功，false表示失敗）
+        Task<bool> RegisterAsync(RegisterRequestDTO request);
+
+    }
+}
