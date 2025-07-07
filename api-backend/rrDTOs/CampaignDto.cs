@@ -41,6 +41,9 @@ namespace api_backend.rrDOTs
         public bool IsPublished { get; set; }
 
         public string CallToActionUrl { get; set; }
+
+        public IFormFile? CoverImageFile { get; set; }
+
     }
 
     // 用於「修改」一個活動頁時，從前端接收的 DTO
@@ -54,9 +57,6 @@ namespace api_backend.rrDOTs
         public string Content { get; set; }
 
         [Required]
-        public string CoverImageUrl { get; set; }
-
-        [Required]
         public DateTime StartDate { get; set; }
 
         [Required]
@@ -66,5 +66,8 @@ namespace api_backend.rrDOTs
         public bool IsPublished { get; set; }
 
         public string CallToActionUrl { get; set; }
+
+        public IFormFile? CoverImageFile { get; set; }
+
     }
 }
