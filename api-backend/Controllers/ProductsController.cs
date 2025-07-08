@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using api_backend.Models;
+using api_backend.ViewModels;
 
 namespace api_backend.Controllers
 {
@@ -25,6 +26,26 @@ namespace api_backend.Controllers
         public async Task<ActionResult<IEnumerable<Product>>> GetProducts()
         {
             return await _context.Products.ToListAsync();
+        }
+
+        [HttpGet("withImage")]
+        public async Task<ActionResult<IEnumerable<ProductWithImageViewModel>>> GetProductsWithImage()
+        {
+            var products = await _context.Products
+                .Select(p => new ProductWithImageViewModel
+                {
+                    ProductsId = p.ProductsId,
+                    Name = p.Name,
+                    ImageUrl = _context.ProductImages
+                        .Where(img => img.ProductId == p.ProductsId && img.IsMain == 1)
+                        .Select(img => img.ImageUrl.StartsWith("/ProductImages/")
+                            ? img.ImageUrl
+                            : "/ProductImages/" + img.ImageUrl)
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            return products;
         }
 
         // GET: api/Products/5
