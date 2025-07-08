@@ -82,7 +82,7 @@ namespace api_backend.Controllers
         {
             var currentUserId = 1;
 
-            var favorite = await _context.Favorites
+            var favorite = await _context.Favorites 
                 .FirstOrDefaultAsync(f => f.UserId == currentUserId && f.ProductId == productId);
 
             if (favorite == null)
