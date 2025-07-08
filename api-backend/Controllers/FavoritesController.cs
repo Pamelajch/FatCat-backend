@@ -1,15 +1,15 @@
-﻿using System;
+﻿using api_backend.Models;
+using api_backend.rrDOTs;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using api_backend.Models;
 
 namespace api_backend.Controllers
 {
-    [Route("api/[controller]")]
+    [Route("api/favorites")]
     [ApiController]
     public class FavoritesController : ControllerBase
     {
@@ -20,88 +20,71 @@ namespace api_backend.Controllers
             _context = context;
         }
 
-        // GET: api/Favorites
+        // GET: api/favorites
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Favorite>>> GetFavorites()
+        public async Task<ActionResult<IEnumerable<FavoriteItemDto>>> GetMyFavorites()
         {
-            return await _context.Favorites.ToListAsync();
-        }
+            var currentUserId = 1; // 假設目前登入的使用者 ID 是 1
 
-        // GET: api/Favorites/5
-        [HttpGet("{id}")]
-        public async Task<ActionResult<Favorite>> GetFavorite(int id)
-        {
-            var favorite = await _context.Favorites.FindAsync(id);
-
-            if (favorite == null)
-            {
-                return NotFound();
-            }
-
-            return favorite;
-        }
-
-        // PUT: api/Favorites/5
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutFavorite(int id, Favorite favorite)
-        {
-            if (id != favorite.UserId)
-            {
-                return BadRequest();
-            }
-
-            _context.Entry(favorite).State = EntityState.Modified;
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!FavoriteExists(id))
+            var favorites = await _context.Favorites
+                .Where(f => f.UserId == currentUserId)
+                .Include(f => f.Product)
+                    .ThenInclude(p => p.ProductImages)
+                .OrderByDescending(f => f.CreatedAt)
+                .Select(f => new FavoriteItemDto
                 {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
+                    ProductId = f.ProductId,
+                    ProductName = f.Product.Name,
+                    // --- 👇👇👇【關鍵修改在這裡】👇👇👇 ---
+                    // 我們把 img.IsMain == true 改成了 img.IsMain == 1
+                    // 這樣就是用 byte 和 byte 進行比較，語法正確
+                    ProductImageUrl = f.Product.ProductImages
+                                       .FirstOrDefault(img => img.IsMain == 1)
+                                       .ImageUrl,
+                    ProductPrice = f.Product.Price,
+                    CreatedAt = f.CreatedAt
+                })
+                .ToListAsync();
 
-            return NoContent();
+            return Ok(favorites);
         }
 
-        // POST: api/Favorites
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
+        // POST: api/favorites
         [HttpPost]
-        public async Task<ActionResult<Favorite>> PostFavorite(Favorite favorite)
+        public async Task<IActionResult> AddFavorite([FromBody] AddFavoriteDto addFavoriteDto)
         {
-            _context.Favorites.Add(favorite);
-            try
+            var currentUserId = 1;
+
+            var existingFavorite = await _context.Favorites
+                .FirstOrDefaultAsync(f => f.UserId == currentUserId && f.ProductId == addFavoriteDto.ProductId);
+
+            if (existingFavorite != null)
             {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException)
-            {
-                if (FavoriteExists(favorite.UserId))
-                {
-                    return Conflict();
-                }
-                else
-                {
-                    throw;
-                }
+                return Ok(new { message = "此商品已在您的收藏清單中。" });
             }
 
-            return CreatedAtAction("GetFavorite", new { id = favorite.UserId }, favorite);
+            var favorite = new Favorite
+            {
+                UserId = currentUserId,
+                ProductId = addFavoriteDto.ProductId,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Favorites.Add(favorite);
+            await _context.SaveChangesAsync();
+
+            return StatusCode(201, new { message = "成功加入收藏！" });
         }
 
-        // DELETE: api/Favorites/5
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteFavorite(int id)
+        // DELETE: api/favorites/5
+        [HttpDelete("{productId}")]
+        public async Task<IActionResult> DeleteFavorite(int productId)
         {
-            var favorite = await _context.Favorites.FindAsync(id);
+            var currentUserId = 1;
+
+            var favorite = await _context.Favorites
+                .FirstOrDefaultAsync(f => f.UserId == currentUserId && f.ProductId == productId);
+
             if (favorite == null)
             {
                 return NotFound();
@@ -111,11 +94,6 @@ namespace api_backend.Controllers
             await _context.SaveChangesAsync();
 
             return NoContent();
-        }
-
-        private bool FavoriteExists(int id)
-        {
-            return _context.Favorites.Any(e => e.UserId == id);
         }
     }
 }

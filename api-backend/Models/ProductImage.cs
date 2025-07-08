@@ -14,4 +14,6 @@ public partial class ProductImage
     public string ImageUrl { get; set; }
 
     public byte IsMain { get; set; }
+
+    public virtual Product Product { get; set; }//這是Favorite要用的~ by rr
 }
