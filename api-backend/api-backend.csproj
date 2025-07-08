@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Folder Include="Servers\" />
+    <Folder Include="wwwroot\ProductImages\" />
   </ItemGroup>
 
 </Project>

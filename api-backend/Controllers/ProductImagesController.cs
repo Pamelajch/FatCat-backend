@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using api_backend.Models;
+using api_backend.ViewModels;
 
 namespace api_backend.Controllers
 {
@@ -38,10 +39,19 @@ namespace api_backend.Controllers
 
         // 3. 依商品取得所有圖片
         [HttpGet("byProduct/{productId}")]
-        public async Task<ActionResult<IEnumerable<ProductImage>>> GetImagesByProduct(int productId)
+        public async Task<ActionResult<IEnumerable<ProductImageViewModel>>> GetImagesByProduct(int productId)
         {
             var images = await _context.ProductImages
                 .Where(p => p.ProductId == productId)
+                .Select(p => new ProductImageViewModel
+                {
+                    ProductImagesId = p.ProductImagesId,
+                    ProductId = p.ProductId,
+                    IsMain = p.IsMain,
+                    ImageUrl = p.ImageUrl.StartsWith("/ProductImages/")
+                        ? p.ImageUrl
+                        : "/ProductImages/" + p.ImageUrl
+                })
                 .ToListAsync();
 
             return images;

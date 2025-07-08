@@ -45,7 +45,7 @@ if (app.Environment.IsDevelopment())
 app.UseCors(CorsPolicyName);
 app.UseHttpsRedirection();
 app.UseAuthorization();
-
+app.UseStaticFiles(); //讓 wwwroot 資料夾裡的圖可以被瀏覽器讀到
 app.MapControllers();
 
 app.Run();
