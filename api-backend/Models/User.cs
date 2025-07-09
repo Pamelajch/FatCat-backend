@@ -30,4 +30,8 @@ public partial class User
     public DateTime? LastLogin { get; set; }
 
     public string PicPath { get; set; }
+
+    public virtual ICollection<Review> Reviews { get; set; } //這是產品評論要用的~ by rr
+    public virtual ICollection<Favorite> Favorites { get; set; }//這是 Favorite 要用的~ by rr
+
 }

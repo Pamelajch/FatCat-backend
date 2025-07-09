@@ -69,6 +69,9 @@ app.UseHttpsRedirection();
 app.UseAuthentication(); //JWT認證
 app.UseAuthorization(); 
 
+//rr新增: wwwroot設定靜態檔案的路徑
+app.UseStaticFiles();
+
 app.MapControllers();
 
 app.Run();

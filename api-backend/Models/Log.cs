@@ -18,4 +18,8 @@ public partial class Log
     public int TargetId { get; set; }
 
     public DateTime Time { get; set; }
+
+    // 👇👇👇「導覽屬性」👇👇👇
+    // 告訴 EF Core，這個 Log 實體是關聯到哪一個 Admin 物件
+    public virtual Admin Admin { get; set; }
 }
