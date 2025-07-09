@@ -31,22 +31,7 @@ namespace api_backend.rrDOTs
     {
         public string FilePath { get; set; }
         public string FileName { get; set; }
-    }
+    }    
 
-    // 用於「顯示」檢舉原因選項的 DTO
-    public class ReportReasonDto
-    {
-        public int ReasonTypeId { get; set; }
-        public string ReasonName { get; set; }
-    }
-
-    // 用於「接收」使用者提交檢舉的 DTO
-    public class ReviewReportCreateDto
-    {
-        [Required]
-        public int ReasonTypeId { get; set; }
-
-        [StringLength(500)]
-        public string? ReasonComment { get; set; }
-    }
+    
 }

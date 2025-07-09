@@ -130,9 +130,6 @@ namespace api_backend.Controllers
             return Ok(reasons);
         }
 
-
-        // --- 👇👇👇【以下開始是檢舉的部分】👇👇👇 ---
-
         // POST: api/reviews/5/report (使用者檢舉一則評論)
         [HttpPost("reviews/{reviewId}/report")]
         public async Task<IActionResult> ReportReview(int reviewId, [FromBody] ReviewReportCreateDto reportDto)
