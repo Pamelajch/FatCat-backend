@@ -31,7 +31,21 @@ namespace api_backend.rrDOTs
     {
         public string FilePath { get; set; }
         public string FileName { get; set; }
-    }    
+    }
 
-    
+    //以下檢舉
+    public class ReportReasonDto
+    {
+        public int ReasonTypeId { get; set; }
+        public string ReasonName { get; set; }
+    }
+
+    public class ReviewReportCreateDto
+    {
+        [Required]
+        public int ReasonTypeId { get; set; }
+
+        [StringLength(500)]
+        public string? ReasonComment { get; set; }
+    }
 }

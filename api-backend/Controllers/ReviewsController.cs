@@ -64,53 +64,91 @@ namespace api_backend.Controllers
         }
 
         // POST: api/products/5/reviews (使用者新增一則評論)
-        [HttpPost("products/{productId}/reviews")]
+        [HttpPost]
         public async Task<ActionResult<ReviewDto>> PostReview(int productId, [FromForm] ReviewCreateDto createDto)
         {
-            // ... (此方法維持不變，此處省略) ...
-            return Ok(); // 簡化表示
-        }
-
-        // --- 👇👇👇【這是我們新增的 API 端點】👇👇👇 ---
-        // POST: api/reviews/5/helpfulness (使用者對評論投票)
-        [HttpPost("reviews/{reviewId}/helpfulness")]
-        public async Task<IActionResult> VoteForReview(int reviewId, [FromBody] ReviewHelpfulnessDto helpfulnessDto)
-        {
-            var currentUserId = 1; // 假設目前登入的使用者 ID 是 1，之後從 Token 拿
-
-            // 檢查評論是否存在
-            var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
-            if (!reviewExists)
+            if (!ModelState.IsValid)
             {
-                return NotFound("找不到指定的評論。");
+                return BadRequest(ModelState);
             }
 
-            // 檢查使用者是否已經投過票
-            var existingVote = await _context.ReviewHelpfulnesses
-                .FirstOrDefaultAsync(h => h.ReviewId == reviewId && h.UserId == currentUserId);
+            var currentUserId = 1; // 之後從 Token 拿
 
-            if (existingVote != null)
+            // 建立主要的 Review 物件
+            var review = new Review
             {
-                // 如果已經投過，就更新投票
-                existingVote.VoteType = helpfulnessDto.IsHelpful;
-            }
-            else
+                Rating = createDto.Rating,
+                Comment = createDto.Comment,
+                UserId = currentUserId,
+                ProductsId = productId,
+                CreatedAt = DateTime.UtcNow,
+                Status = true, // 新評論預設為公開
+            };
+            _context.Reviews.Add(review);
+            await _context.SaveChangesAsync(); // 第一次儲存，目的是為了取得 review.ReviewId
+
+            // 處理檔案上傳 (如果使用者有提供檔案)
+            if (createDto.Files != null && createDto.Files.Count > 0)
             {
-                // 如果沒投過，就新增一筆投票紀錄
-                var newVote = new ReviewHelpfulness
+                foreach (var file in createDto.Files)
                 {
-                    ReviewId = reviewId,
-                    UserId = currentUserId,
-                    VoteType = helpfulnessDto.IsHelpful,
-                    CreatedAt = DateTime.UtcNow
-                };
-                _context.ReviewHelpfulnesses.Add(newVote);
+                    if (file.Length > 0)
+                    {
+                        var uniqueFileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName);
+                        var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "reviews");
+                        Directory.CreateDirectory(uploadsFolder);
+                        var filePath = Path.Combine(uploadsFolder, uniqueFileName);
+
+                        using (var fileStream = new FileStream(filePath, FileMode.Create))
+                        {
+                            await file.CopyToAsync(fileStream);
+                        }
+
+                        var attachment = new ReviewAttachment
+                        {
+                            ReviewId = review.ReviewId, // 關聯到剛剛建立的 Review
+                            FilePath = Path.Combine("/uploads/reviews", uniqueFileName).Replace('\\', '/'),
+                            FileName = file.FileName,
+                            FileType = file.ContentType,
+                            UploadedAt = DateTime.UtcNow
+                        };
+                        _context.ReviewAttachments.Add(attachment);
+                    }
+                }
+                await _context.SaveChangesAsync(); // 第二次儲存，寫入所有附件的紀錄
             }
 
-            await _context.SaveChangesAsync();
-            return Ok(new { message = "投票成功！" });
-        }
+            // 為了回傳完整的 DTO，重新查詢一次以包含所有關聯資料
+            var newReviewWithDetails = await _context.Reviews
+                .Include(r => r.User)
+                .Include(r => r.Product)
+                .Include(r => r.ReviewAttachments)
+                .AsNoTracking() // 因為只是為了讀取，不需要追蹤變化，效能較好
+                .FirstOrDefaultAsync(r => r.ReviewId == review.ReviewId);
 
+            // 將最終結果轉換成 DTO
+            var reviewDto = new ReviewDto
+            {
+                ReviewId = newReviewWithDetails.ReviewId,
+                ProductId = newReviewWithDetails.ProductsId,
+                ProductName = newReviewWithDetails.Product.Name,
+                UserId = newReviewWithDetails.UserId,
+                UserName = newReviewWithDetails.User.Name,
+                Rating = newReviewWithDetails.Rating,
+                Comment = newReviewWithDetails.Comment,
+                CreatedAt = newReviewWithDetails.CreatedAt,
+                Status = newReviewWithDetails.Status,
+                Attachments = newReviewWithDetails.ReviewAttachments.Select(a => new ReviewAttachmentDto
+                {
+                    FilePath = a.FilePath,
+                    FileName = a.FileName
+                }).ToList()
+            };
+
+            // 回傳 201 Created，並附上新資源的資料與位置
+            return CreatedAtAction(nameof(GetReviewsForProduct), new { productId = review.ProductsId }, reviewDto);
+        }
+    
 
         // --- 👇👇👇【請把以下兩個新方法，加入到你的 Controller 中】👇👇👇 ---
 
