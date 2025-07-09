@@ -25,6 +25,11 @@ namespace api_backend.rrDOTs
 
         // 有幫助 沒幫助
         public int HelpfulnessCount { get; set; }
+        // 用 nullable bool (bool?) 來表示三種狀態：
+        // true:  當前使用者投了「讚」
+        // false: 當前使用者投了「倒讚」
+        // null:  當前使用者「未投票」
+        public bool? CurrentUserVote { get; set; }
     }
 
     public class ReviewAttachmentDto
