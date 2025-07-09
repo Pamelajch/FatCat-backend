@@ -67,7 +67,7 @@ namespace api_backend.Controllers
                 var result = await _authService.RegisterAsync(request);
                 if (!result)
                 {
-                    return BadRequest(new { message = "註冊失敗，電子郵件可能已存在" });
+                    return BadRequest(new { message = "註冊失敗，電子郵件已存在" });
                 }
 
                 //註冊成功
