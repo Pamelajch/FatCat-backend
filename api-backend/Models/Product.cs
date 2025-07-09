@@ -35,7 +35,9 @@ public partial class Product
 
     public int? LowerthanAlert { get; set; }
 
-    public virtual ICollection<ProductImage> ProductImages { get; set; }//這是Favorite要用的~ by rr
+    public virtual ProductCategory Category { get; set; }
+    public virtual Sort Sort { get; set; }
+    public virtual ICollection<ProductImage> ProductImages { get; set; }
     public virtual ICollection<Review> Reviews { get; set; } //這是產品評論要用的~ by rr
     public virtual ICollection<Favorite> Favorites { get; set; } //這是Favorite要用的~ by rr
 }
