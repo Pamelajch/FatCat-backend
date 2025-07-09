@@ -62,6 +62,39 @@ namespace api_backend.Controllers
             return product;
         }
 
+        // 加在 ProductsController 裡
+        [HttpGet("Details/{id}")]
+        public IActionResult GetProductDetail(int id)
+        {
+            var product = _context.Products
+                .Where(p => p.ProductsId == id)
+                .Select(p => new ProductDetailViewModel
+                {
+                    ProductsId = p.ProductsId,
+                    Name = p.Name,
+                    Description = p.Description,
+                    Price = p.Price,
+                    Stock = p.Stock,
+                    Status = p.Status,
+                    StatusText = p.Status == 1 ? "上架中" : "下架中",
+                    CategoryName = p.Category.Name,
+                    SortName = p.Sort.Name,
+                    ImageUrl = "/ProductImages/" +
+                        p.ProductImages
+                         .Where(img => img.IsMain == 1)
+                         .Select(img => img.ImageUrl)
+                         .FirstOrDefault()
+                })
+                .FirstOrDefault();
+
+            if (product == null)
+            {
+                return NotFound();
+            }
+
+            return Ok(product);
+        }
+
         // POST: api/Products
         [HttpPost]
         public async Task<ActionResult<Product>> PostProduct(Product product)

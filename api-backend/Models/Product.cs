@@ -34,4 +34,8 @@ public partial class Product
     public bool StockAlert { get; set; }
 
     public int? LowerthanAlert { get; set; }
+
+    public virtual ProductCategory Category { get; set; }
+    public virtual Sort Sort { get; set; }
+    public virtual ICollection<ProductImage> ProductImages { get; set; }
 }
