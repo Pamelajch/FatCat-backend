@@ -39,9 +39,33 @@ namespace api_backend.Services
                 }
 
                 // 3. 驗證密碼
-                if (!BCrypt.Net.BCrypt.Verify(request.Password, user.Password)) 
+                bool isPasswordValid = false;
+
+                //因為資料庫已生成明文密碼的假資料，所以需要做此修改，將既存的明文密碼轉成雜湊密碼
+                // 先嘗試 BCrypt 驗證（已雜湊的密碼）
+                try
                 {
-                    return null; //密碼錯誤
+                    isPasswordValid = BCrypt.Net.BCrypt.Verify(request.Password, user.Password);
+                }
+                catch
+                {
+                    // BCrypt 驗證失敗，可能是明文密碼
+                    isPasswordValid = false;
+                }
+
+                // 如果 BCrypt 驗證失敗，檢查是否為明文密碼
+                if (!isPasswordValid && user.Password == request.Password)
+                {
+                    isPasswordValid = true;
+
+                    // 將明文密碼轉換為雜湊密碼
+                    user.Password = BCrypt.Net.BCrypt.HashPassword(request.Password);
+                    // 注意：這裡不要立即儲存，等到第5步一起儲存
+                }
+
+                if (!isPasswordValid)
+                {
+                    return null; // 密碼錯誤
                 }
 
                 // 4. 檢查用戶狀態（Status=1表示正常）
@@ -54,9 +78,9 @@ namespace api_backend.Services
                 user.LastLogin = DateTime.UtcNow;
                 await _context.SaveChangesAsync();
 
-                // 6. 生成JWT Token
-                var token = _jwtService.GenerateToken(user);
-                var tokenExpiry = _jwtService.GetTokenExpiry();
+                // 6. 生成JWT Token(根據RememberMe參數調整過期時間)
+                var token = _jwtService.GenerateToken(user, request.RememberMe);
+                var tokenExpiry = _jwtService.GetTokenExpiry(request.RememberMe);
 
                 // 7. 回傳登入成功資料
                 return new LoginResponseDTO

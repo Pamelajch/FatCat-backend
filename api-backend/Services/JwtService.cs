@@ -20,13 +20,15 @@ namespace api_backend.Services
         }
 
         //接收 User 物件，生成 JWT Token(包含用戶的基本資料UserId,Name,Email)
-        public string GenerateToken(User user) 
+        public string GenerateToken(User user, bool rememberMe = false) 
         {
             var key = _configuration["Jwt:Key"];
             var issuer = _configuration["Jwt:Issuer"];
             var audience = _configuration["Jwt:Audience"];
-            var expiryHours = Convert.ToInt32(_configuration["Jwt:ExpiryHours"]);
-            
+            // 根據 rememberMe 參數決定過期時間
+            // false: 1小時後自動登出, true: 30天 (720小時)
+            var expiryHours = rememberMe ? 720 : 1;
+
             var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
             var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
@@ -58,9 +60,11 @@ namespace api_backend.Services
 
         // 回傳Token的過期時間，從配置中讀取過期小時數，並計算當前時間加上這個小時數
         // 用於 LoginResponseDTO 的 ExpiresAt 欄位
-        public DateTime GetTokenExpiry() 
+        public DateTime GetTokenExpiry(bool rememberMe = false) 
         {
-            var expiryHours = Convert.ToInt32(_configuration["Jwt:ExpiryHours"]);
+            // 根據 rememberMe 參數決定過期時間
+            // false: 1天 (24小時), true: 30天 (720小時)
+            var expiryHours = rememberMe ? 720 : 1;
             return DateTime.UtcNow.AddHours(expiryHours);
         }
     }
