@@ -29,7 +29,7 @@ namespace api_backend.Controllers
             var favorites = await _context.Favorites
                 .Where(f => f.UserId == currentUserId)
                 .Include(f => f.Product)
-                    .ThenInclude(p => p.ProductImages)
+                .ThenInclude(p => p.ProductImages)
                 .OrderByDescending(f => f.CreatedAt)
                 .Select(f => new FavoriteItemDto
                 {
@@ -82,7 +82,7 @@ namespace api_backend.Controllers
         {
             var currentUserId = 1;
 
-            var favorite = await _context.Favorites 
+            var favorite = await _context.Favorites
                 .FirstOrDefaultAsync(f => f.UserId == currentUserId && f.ProductId == productId);
 
             if (favorite == null)

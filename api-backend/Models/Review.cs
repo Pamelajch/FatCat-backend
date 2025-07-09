@@ -40,4 +40,8 @@ public partial class Review
 
     // 告訴 EF Core，一則 Review 可以擁有多筆 ReviewAttachment
     public virtual ICollection<ReviewAttachment> ReviewAttachments { get; set; }
+
+    // 告訴 EF Core，一則 Review 可以擁有多筆 ReviewHelpfulness 紀錄
+    public virtual ICollection<ReviewHelpfulness> ReviewHelpfulnesses { get; set; }
+
 }

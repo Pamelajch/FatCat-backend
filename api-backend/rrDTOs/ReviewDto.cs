@@ -1,4 +1,6 @@
 ﻿//  (用於顯示評論)
+using System.ComponentModel.DataAnnotations;
+
 namespace api_backend.rrDOTs
 {
     public class ReviewDto
@@ -20,11 +22,31 @@ namespace api_backend.rrDOTs
 
         // 附件列表
         public List<ReviewAttachmentDto> Attachments { get; set; } = new List<ReviewAttachmentDto>();
+
+        // 有幫助 沒幫助
+        public int HelpfulnessCount { get; set; }
     }
 
     public class ReviewAttachmentDto
     {
         public string FilePath { get; set; }
         public string FileName { get; set; }
+    }
+
+    // 用於「顯示」檢舉原因選項的 DTO
+    public class ReportReasonDto
+    {
+        public int ReasonTypeId { get; set; }
+        public string ReasonName { get; set; }
+    }
+
+    // 用於「接收」使用者提交檢舉的 DTO
+    public class ReviewReportCreateDto
+    {
+        [Required]
+        public int ReasonTypeId { get; set; }
+
+        [StringLength(500)]
+        public string? ReasonComment { get; set; }
     }
 }

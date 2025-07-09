@@ -16,4 +16,7 @@ public partial class ReviewHelpfulness
     public bool VoteType { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public virtual Review Review { get; set; } // 導覽屬性，指向 Review
+
 }
