@@ -87,28 +87,39 @@ namespace api_backend.Controllers
         // GET: api/Auth/profile
         [HttpGet("profile")]
         [Authorize] // 需要JWT Token才能存取
-        public IActionResult GetProfile()
+        public async Task<IActionResult> GetProfile()
         {
             try
             {
-                // 從JWT Token中取得用戶資訊
+                // 從JWT Token中取得用戶ID
                 var userIdClaim = User.FindFirst("UserId")?.Value;
-                var nameClaim = User.FindFirst("Name")?.Value;
-                var emailClaim = User.FindFirst("Email")?.Value;
 
-                if (string.IsNullOrEmpty(userIdClaim))
+                if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
                 {
                     return Unauthorized(new { message = "無效的認證Token" });
                 }
-                // 回傳用戶資料
+
+                // 從資料庫中獲取最新的用戶資料
+                var user = await _authService.GetUserByIdAsync(userId);
+                
+                if (user == null)
+                {
+                    return NotFound(new { message = "找不到用戶資料" });
+                }
+
+                // 回傳最新的用戶資料
                 return Ok(new
                 {
                     success = true,
                     data = new
                     {
-                        userId = int.Parse(userIdClaim),
-                        name = nameClaim,
-                        email = emailClaim
+                        userId = user.UserId,
+                        name = user.Name,
+                        email = user.Email,
+                        phone = user.Phone,
+                        gender = user.Gender,
+                        birthdate = user.Birthdate,
+                        picPath = user.PicPath
                     }
                 });
             }
