@@ -179,14 +179,12 @@ namespace api_backend.Services
                     user.PicPath = request.PicPath;
                 }
 
-                // 移除 UpdatedAt 欄位設定（因為 User 模型沒有此欄位）
-
                 await _context.SaveChangesAsync();
                 return true;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"更新用戶資料錯誤: {ex.Message}");
+                Console.WriteLine($"更新用戶資料錯誤，來自後端authService.cs: {ex.Message}");
                 return false;
             }
         }
