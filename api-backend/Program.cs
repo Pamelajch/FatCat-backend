@@ -13,7 +13,8 @@ var builder = WebApplication.CreateBuilder(args);
 //註冊TeamDb2 資料內容類別到DI容器
 builder.Services.AddDbContext<TeamDb2Context>(options =>
 {
-    options.UseSqlServer(builder.Configuration.GetConnectionString("TeamDb2"));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("TeamDb2")).LogTo(Console.WriteLine, LogLevel.Information);
+
 });
 
 //設定CORS權限(先做全開放，後面再一步步限縮)

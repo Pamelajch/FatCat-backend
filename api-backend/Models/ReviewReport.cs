@@ -24,4 +24,10 @@ public partial class ReviewReport
     public int? AdminId { get; set; }
 
     public DateTime? ProcessedAt { get; set; }
+
+    public virtual Review Review { get; set; }
+    public virtual User User { get; set; }
+    public virtual ReportReasonType ReasonType { get; set; }
+    public virtual ReportStatus ReportStatus { get; set; }
+    // Admin 的關聯在 ReportStatus 上，所以這裡不用加
 }
