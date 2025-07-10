@@ -30,4 +30,9 @@ public partial class ReviewReport
     public virtual ReportReasonType ReasonType { get; set; }
     public virtual ReportStatus ReportStatus { get; set; }
     // Admin 的關聯在 ReportStatus 上，所以這裡不用加
+
+    public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>();
+    public virtual Admin Admin { get; set; }
+
+
 }

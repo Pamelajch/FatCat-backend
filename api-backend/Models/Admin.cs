@@ -20,4 +20,7 @@ public partial class Admin
     public string Role { get; set; }
 
     public int Status { get; set; }
+
+    public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>(); // 這是 ReviewReport 要用的~ by rr
+
 }

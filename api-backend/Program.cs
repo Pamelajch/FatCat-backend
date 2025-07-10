@@ -1,8 +1,9 @@
+
 using api_backend.Models;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using api_backend.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
@@ -28,6 +29,15 @@ builder.Services.AddCors(options =>
                    .AllowAnyMethod()
                    .AllowAnyHeader();        
         });
+    //signalr專用
+    options.AddPolicy(name: "SignalRCorsPolicy",
+       policy =>
+       {
+           policy.WithOrigins("http://localhost:5173", "https://localhost:7017")
+                 .AllowAnyHeader()
+                 .AllowAnyMethod()
+                 .AllowCredentials(); // 允許認證資訊
+       });
 });
 
 //設定JWT認證
@@ -46,6 +56,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+// 添加 SignalR
+builder.Services.AddSignalR();
+
 //註冊JWT自定義服務
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<JwtService>();
@@ -54,6 +67,7 @@ builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
 
 var app = builder.Build();
 
@@ -64,6 +78,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+
+
 //套用CORS權限(在program.cs套用，會影響專案所有的api控制器)
 app.UseCors(CorsPolicyName);
 app.UseHttpsRedirection();
@@ -73,5 +89,15 @@ app.UseAuthorization();
 app.UseAuthorization();
 app.UseStaticFiles(); //讓 wwwroot 資料夾裡的圖可以被瀏覽器讀到
 app.MapControllers();
+
+
+// 添加 SignalR Hub 路由將 "SignalRCorsPolicy" 應用到這個 Hub 上
+app.MapHub<api_backend.Hubs.ChatHub>("/chatHub")
+   .RequireCors("SignalRCorsPolicy");
+
+
+// 添加管理員後台路由
+app.MapGet("/admin", () => Results.Redirect("/admin.html"));
+
 
 app.Run();

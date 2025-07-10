@@ -1,5 +1,6 @@
 ﻿using api_backend.Models;
 using api_backend.rrDOTs; // 確保你的 DTO 命名空間正確
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -20,9 +21,9 @@ namespace api_backend.Controllers
             _context = context;
         }
 
-        // GET: api/feedback/reports
-        // 檔案：Controllers/FeedbackController.cs
-        [HttpGet("reports")]
+        //GET: api/feedback/reports
+        //檔案：Controllers/FeedbackController.cs
+       [HttpGet("reports")]
         public async Task<ActionResult<IEnumerable<ReportDto>>> GetMyReports()
         {
             var currentUserId = 2;
@@ -59,5 +60,5 @@ namespace api_backend.Controllers
             return Ok(reportDtos);
         }
     }
-    
 }
+    
