@@ -27,7 +27,7 @@ namespace api_backend.Controllers
         public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviewsForProduct(int productId)
         {
             // --- 👇👇👇會員ID 記得改👇👇👇 ---
-            var currentUserId = 2; // 之後從 Token 拿
+            var currentUserId = 1; // 之後從 Token 拿
 
             var reviewDtos = await _context.Reviews
                 .Where(r => r.ProductsId == productId && r.Status == true)
@@ -213,7 +213,7 @@ namespace api_backend.Controllers
         public async Task<IActionResult> VoteForReview(int reviewId, [FromBody] ReviewHelpfulnessDto helpfulnessDto)
         {
             // 【重要】這裡需要拿到當前登入的使用者 ID
-            var currentUserId = 2; // 之後從 JWT Token 或 Session 中解析
+            var currentUserId = 1; // 之後從 JWT Token 或 Session 中解析
 
             var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
             if (!reviewExists)
