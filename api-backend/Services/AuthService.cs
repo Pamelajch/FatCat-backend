@@ -4,13 +4,9 @@ using api_backend.Models.DTO;
 
 namespace api_backend.Services
 {
-    // 檔案結構提示：
-    // 1. 使用適當的命名空間
-    // 2. 建立 public class AuthService 實作 IAuthService
-    // 3. 需要依賴注入 TeamDb2Context 和 JwtService
-    // 4. 實作 LoginAsync 方法 - 驗證用戶帳號密碼
-    // 5. 實作 RegisterAsync 方法 - 註冊新用戶
-    // 6. 使用 BCrypt 驗證和加密密碼
+    //  實作 LoginAsync 方法 - 驗證用戶帳號密碼
+    //  實作 RegisterAsync 方法 - 註冊新用戶
+    //  使用 BCrypt 驗證和加密密碼
     public class AuthService : IAuthService
     {
         private readonly TeamDb2Context _context;
@@ -145,5 +141,61 @@ namespace api_backend.Services
             }
         
         }
+
+        // 更新用戶資料
+        public async Task<bool> UpdateUserAsync(int userId, UpdateUserRequestDTO request)
+        {
+            try
+            {
+                var user = await _context.Users.FindAsync(userId);
+                if (user == null)
+                {
+                    return false;
+                }
+
+                // 更新允許修改的欄位
+                if (!string.IsNullOrEmpty(request.Name))
+                {
+                    user.Name = request.Name;
+                }
+
+                if (!string.IsNullOrEmpty(request.Phone))
+                {
+                    user.Phone = request.Phone;
+                }
+
+                if (request.Gender.HasValue)
+                {
+                    user.Gender = request.Gender.Value;
+                }
+
+                if (request.Birthdate.HasValue)
+                {
+                    user.Birthdate = request.Birthdate.Value;
+                }
+
+                if (!string.IsNullOrEmpty(request.PicPath))
+                {
+                    user.PicPath = request.PicPath;
+                }
+
+                // 移除 UpdatedAt 欄位設定（因為 User 模型沒有此欄位）
+
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"更新用戶資料錯誤: {ex.Message}");
+                return false;
+            }
+        }
+
+        // 取得完整用戶資料
+        public async Task<User?> GetUserByIdAsync(int userId)
+        {
+            return await _context.Users.FindAsync(userId);
+        }
+
     }
 }

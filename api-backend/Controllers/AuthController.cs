@@ -136,5 +136,52 @@ namespace api_backend.Controllers
             }
 
         }
+
+        // 更新用戶資料
+        // PUT: api/Auth/profile
+        [HttpPut("profile")]
+        [Authorize]
+        public async Task<IActionResult> UpdateProfile([FromBody] UpdateUserRequestDTO request)
+        {
+            try
+            {
+                var userIdClaim = User.FindFirst("UserId")?.Value;
+
+                if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+                {
+                    return Unauthorized(new { message = "無效的認證Token" });
+                }
+
+                var result = await _authService.UpdateUserAsync(userId, request);
+
+                if (!result)
+                {
+                    return BadRequest(new { message = "更新失敗，請稍後再試" });
+                }
+
+                // 取得更新後的用戶資料
+                var updatedUser = await _authService.GetUserByIdAsync(userId);
+
+                return Ok(new
+                {
+                    success = true,
+                    message = "個人資料更新成功",
+                    data = new
+                    {
+                        userId = updatedUser?.UserId,
+                        name = updatedUser?.Name,
+                        email = updatedUser?.Email,
+                        phone = updatedUser?.Phone,
+                        gender = updatedUser?.Gender,
+                        birthdate = updatedUser?.Birthdate,
+                        picPath = updatedUser?.PicPath
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "伺服器內部錯誤", error = ex.Message });
+            }
+        }
     }
 }
