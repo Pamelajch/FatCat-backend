@@ -212,8 +212,6 @@ namespace api_backend.Controllers
             }
         }
 
-
-
         // 更新用戶資料
         // PUT: api/Auth/profile
         [HttpPut("profile")]
@@ -261,7 +259,45 @@ namespace api_backend.Controllers
             }
         }
 
+        // 密碼變更
+        // POST: api/auth/change-password
+        [HttpPost("change-password")]
+        [Authorize] // 需要JWT Token才能存取
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDTO request)
+        {
+            try
+            {
+                // 1. 驗證請求資料
+                if (request == null || string.IsNullOrEmpty(request.CurrentPassword) ||
+                    string.IsNullOrEmpty(request.NewPassword) || string.IsNullOrEmpty(request.ConfirmPassword))
+                {
+                    return BadRequest(new { success = false, message = "請提供完整的密碼變更資訊" });
+                }
 
+                // 2. 從JWT Token中取得用戶ID
+                var userIdClaim = User.FindFirst("UserId")?.Value;
+                if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+                {
+                    return Unauthorized(new { success = false, message = "無效的認證Token" });
+                }
+
+                // 3. 調用認證服務進行密碼變更
+                var result = await _authService.ChangePasswordAsync(userId, request);
+
+                if (result)
+                {
+                    return Ok(new { success = true, message = "密碼變更成功" });
+                }
+                else
+                {
+                    return BadRequest(new { success = false, message = "密碼變更失敗，請檢查目前密碼是否正確" });
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = "伺服器內部錯誤", error = ex.Message });
+            }
+        }
 
     }
 }

@@ -195,5 +195,55 @@ namespace api_backend.Services
             return await _context.Users.FindAsync(userId);
         }
 
+        //密碼變更
+        // 密碼變更方法
+        public async Task<bool> ChangePasswordAsync(int userId, ChangePasswordRequestDTO request)
+        {
+            try
+            {
+                // 1. 查找用戶
+                var user = await _context.Users.FindAsync(userId);
+                if (user == null)
+                {
+                    return false; // 用戶不存在
+                }
+
+                // 2. 驗證目前密碼
+                bool isCurrentPasswordValid = BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.Password);
+                if (!isCurrentPasswordValid)
+                {
+                    return false; // 目前密碼錯誤
+                }
+
+                // 3. 確認新密碼不與目前密碼相同
+                bool isSamePassword = BCrypt.Net.BCrypt.Verify(request.NewPassword, user.Password);
+                if (isSamePassword)
+                {
+                    return false; // 新密碼不能與目前密碼相同
+                }
+
+                // 4. 加密新密碼
+                var hashedNewPassword = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+
+                // 5. 更新密碼
+                user.Password = hashedNewPassword;
+
+                // 6. 可選：記錄密碼變更時間（如果User模型有這個欄位）
+                // user.PasswordChangedAt = DateTime.UtcNow;
+
+                // 7. 儲存變更
+                await _context.SaveChangesAsync();
+
+                return true; // 密碼變更成功
+            }
+            catch (Exception ex)
+            {
+                // 記錄錯誤
+                Console.WriteLine($"密碼變更錯誤: {ex.Message}");
+                return false; // 密碼變更失敗
+            }
+        }
+
+
     }
 }
