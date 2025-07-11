@@ -28,14 +28,26 @@ builder.Services.AddCors(options =>
                    .AllowAnyHeader();        
         });
     //signalr專用
-    //options.AddPolicy(name: "SignalRCorsPolicy",
-    //   policy =>
-    //   {
-    //       policy.WithOrigins("http://localhost:5178", "https://localhost:7017")
-    //             .AllowAnyHeader()
-    //             .AllowAnyMethod()
-    //             .AllowCredentials(); // 允許認證資訊
-    //   });
+    options.AddPolicy(name: "SignalRCorsPolicy",
+       policy =>
+       {
+           policy.WithOrigins("http://localhost:5173",
+                        "http://localhost:5174",
+                        "http://localhost:5175",
+                        "http://localhost:5176",
+                        "http://localhost:5177",
+                        "http://localhost:5178",
+                        "http://localhost:5179",
+                        "http://localhost:5180",
+                        "http://localhost:5181",
+                        "http://localhost:5182",
+                        "http://localhost:5183",
+                        "http://localhost:5184",
+               "https://localhost:7017")
+                 .AllowAnyHeader()
+                 .AllowAnyMethod()
+                 .AllowCredentials(); // 允許認證資訊
+       });
 });
 
 //設定JWT認證
@@ -55,7 +67,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 // 添加 SignalR
-//builder.Services.AddSignalR();
+builder.Services.AddSignalR();
 
 //註冊JWT自定義服務
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -93,8 +105,8 @@ app.MapControllers();
 
 
 // 添加 SignalR Hub 路由將 "SignalRCorsPolicy" 應用到這個 Hub 上
-//app.MapHub<api_backend.Hubs.ChatHub>("/chatHub")
-//   .RequireCors("SignalRCorsPolicy");
+app.MapHub<api_backend.Hubs.ChatHub>("/chatHub")
+   .RequireCors("SignalRCorsPolicy");
 
 
 // 添加管理員後台路由
