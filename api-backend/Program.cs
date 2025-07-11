@@ -10,14 +10,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-//µù¥UTeamDb2 ¸ê®Æ¤º®eÃş§O¨ìDI®e¾¹
+//è¨»å†ŠTeamDb2 è³‡æ–™å…§å®¹é¡åˆ¥åˆ°DIå®¹å™¨
 builder.Services.AddDbContext<TeamDb2Context>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("TeamDb2"));
 });
 
-//³]©wCORSÅv­­(¥ı°µ¥ş¶}©ñ¡A«á­±¦A¤@¨B¨B­­ÁY)
-string CorsPolicyName = "AllowAllOrigins"; //Åv­­¦WºÙ AllowAllOrigins
+//è¨­å®šCORSæ¬Šé™(å…ˆåšå…¨é–‹æ”¾ï¼Œå¾Œé¢å†ä¸€æ­¥æ­¥é™ç¸®)
+string CorsPolicyName = "AllowAllOrigins"; //æ¬Šé™åç¨± AllowAllOrigins
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(name: CorsPolicyName, 
@@ -29,7 +29,7 @@ builder.Services.AddCors(options =>
         });
 });
 
-//³]©wJWT»{ÃÒ
+//è¨­å®šJWTèªè­‰
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -45,7 +45,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-//µù¥UJWT¦Û©w¸qªA°È
+//è¨»å†ŠJWTè‡ªå®šç¾©æœå‹™
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<JwtService>();
 
@@ -63,14 +63,17 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-//®M¥ÎCORSÅv­­(¦bprogram.cs®M¥Î¡A·|¼vÅT±M®×©Ò¦³ªºapi±±¨î¾¹)
+//å¥—ç”¨CORSæ¬Šé™(åœ¨program.cså¥—ç”¨ï¼Œæœƒå½±éŸ¿å°ˆæ¡ˆæ‰€æœ‰çš„apiæ§åˆ¶å™¨)
 app.UseCors(CorsPolicyName);
 app.UseHttpsRedirection();
-app.UseAuthentication(); //JWT»{ÃÒ
+
+// éœæ…‹æª”æ¡ˆå¿…é ˆåœ¨èªè­‰ä¹‹å‰
+app.UseStaticFiles(); //è®“ wwwroot è³‡æ–™å¤¾è£¡çš„åœ–å¯ä»¥è¢«ç€è¦½å™¨è®€åˆ°
+
+app.UseAuthentication(); //JWTèªè­‰
 app.UseAuthorization(); 
 
-app.UseAuthorization();
-app.UseStaticFiles(); //Åı wwwroot ¸ê®Æ§¨¸Ìªº¹Ï¥i¥H³QÂsÄı¾¹Åª¨ì
+
 app.MapControllers();
 
 app.Run();
