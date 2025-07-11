@@ -12,4 +12,9 @@ public partial class ReportStatus
     public string StatusName { get; set; }
 
     public int AdminId { get; set; }
+
+    public virtual Admin Admin { get; set; }
+    public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>();
+
+
 }

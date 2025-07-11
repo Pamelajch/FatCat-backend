@@ -17,7 +17,7 @@ builder.Services.AddDbContext<TeamDb2Context>(options =>
 });
 
 //設定CORS權限(先做全開放，後面再一步步限縮)
-string CorsPolicyName = "AllowAllOrigins"; //權限名稱 AllowAllOrigins
+string CorsPolicyName = "AllowAllOrigins";  //權限名稱 AllowAllOrigins
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(name: CorsPolicyName, 
@@ -27,6 +27,15 @@ builder.Services.AddCors(options =>
                    .AllowAnyMethod()
                    .AllowAnyHeader();        
         });
+    //signalr專用
+    options.AddPolicy(name: "SignalRCorsPolicy",
+       policy =>
+       {
+           policy.WithOrigins("http://localhost:5173", "https://localhost:7017")
+                 .AllowAnyHeader()
+                 .AllowAnyMethod()
+                 .AllowCredentials(); // 允許認證資訊
+       });
 });
 
 //設定JWT認證
@@ -45,6 +54,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+// 添加 SignalR
+builder.Services.AddSignalR();
+
 //註冊JWT自定義服務
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<JwtService>();
@@ -54,6 +66,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -62,6 +75,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+
 
 //套用CORS權限(在program.cs套用，會影響專案所有的api控制器)
 app.UseCors(CorsPolicyName);
@@ -75,5 +90,15 @@ app.UseAuthorization();
 
 
 app.MapControllers();
+
+
+// 添加 SignalR Hub 路由將 "SignalRCorsPolicy" 應用到這個 Hub 上
+app.MapHub<api_backend.Hubs.ChatHub>("/chatHub")
+   .RequireCors("SignalRCorsPolicy");
+
+
+// 添加管理員後台路由
+app.MapGet("/admin", () => Results.Redirect("/admin.html"));
+
 
 app.Run();

@@ -26,6 +26,9 @@ namespace api_backend.Controllers
         [HttpGet("products/{productId}/reviews")]
         public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviewsForProduct(int productId)
         {
+            // --- 👇👇👇會員ID 記得改👇👇👇 ---
+            var currentUserId = 1; // 之後從 Token 拿
+
             var reviewDtos = await _context.Reviews
                 .Where(r => r.ProductsId == productId && r.Status == true)
                 .Include(r => r.User)
@@ -52,6 +55,10 @@ namespace api_backend.Controllers
                     AdminName = r.Admin.Name,
                     RespondedAt = r.RespondedAt,
                     HelpfulnessCount = r.ReviewHelpfulnesses.Count(h => h.VoteType == true),
+                    CurrentUserVote = r.ReviewHelpfulnesses
+                               .Where(h => h.UserId == currentUserId)
+                               .Select(h => (bool?)h.VoteType)
+                               .FirstOrDefault(),
                     Attachments = r.ReviewAttachments.Select(a => new ReviewAttachmentDto
                     {
                         FilePath = a.FilePath,
@@ -150,7 +157,7 @@ namespace api_backend.Controllers
         }
     
 
-        // --- 👇👇👇【請把以下兩個新方法，加入到你的 Controller 中】👇👇👇 ---
+        // --- 👇👇👇【檢舉嚕】👇👇👇 ---
 
         // GET: api/reviews/report-reasons (取得所有可用的檢舉原因)
         [HttpGet("/api/reviews/report-reasons")]
@@ -172,7 +179,9 @@ namespace api_backend.Controllers
         [HttpPost("reviews/{reviewId}/report")]
         public async Task<IActionResult> ReportReview(int reviewId, [FromBody] ReviewReportCreateDto reportDto)
         {
-            var currentUserId = 1; // 假設目前登入的使用者 ID 是 1，之後從 Token 拿
+            // 【重要】這裡需要拿到當前登入的使用者 ID
+            // 現在你用的是固定的 1，未來會從 JWT Token 或 Session 中解析出來
+            var currentUserId = 1;
 
             // 檢查評論是否存在
             var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
@@ -196,6 +205,58 @@ namespace api_backend.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "感謝您的檢舉，我們將會盡快處理。" });
+        }
+
+        // --- 👇👇👇【有用 沒用嚕】👇👇👇 
+        // POST: api/reviews/5/helpfulness---路由改成以 / 開頭的絕對路徑，避免與 Controller 的路由衝突
+        [HttpPost("reviews/{reviewId}/helpfulness")]
+        public async Task<IActionResult> VoteForReview(int reviewId, [FromBody] ReviewHelpfulnessDto helpfulnessDto)
+        {
+            // 【重要】這裡需要拿到當前登入的使用者 ID
+            var currentUserId = 1; // 之後從 JWT Token 或 Session 中解析
+
+            var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
+            if (!reviewExists)
+            {
+                return NotFound("找不到指定的評論。");
+            }
+
+            var existingVote = await _context.ReviewHelpfulnesses
+                .FirstOrDefaultAsync(h => h.ReviewId == reviewId && h.UserId == currentUserId);
+
+            if (existingVote != null)
+            {
+                // 【優化】只有在投票狀態改變時才更新，避免不必要的資料庫寫入
+                if (existingVote.VoteType != helpfulnessDto.IsHelpful)
+                {
+                    existingVote.VoteType = helpfulnessDto.IsHelpful;
+                }
+            }
+            else
+            {
+                var newVote = new ReviewHelpfulness
+                {
+                    ReviewId = reviewId,
+                    UserId = currentUserId,
+                    VoteType = helpfulnessDto.IsHelpful,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.ReviewHelpfulnesses.Add(newVote);
+            }
+
+            await _context.SaveChangesAsync();
+
+            // --- 👇👇👇【核心修改】👇👇👇 ---
+            // 在儲存變更後，重新計算一次這則評論最新的「讚」總數
+            var newHelpfulnessCount = await _context.ReviewHelpfulnesses
+                .CountAsync(h => h.ReviewId == reviewId && h.VoteType == true);
+
+            // 將最新的讚數連同成功訊息一起回傳給前端
+            return Ok(new
+            {
+                message = "投票成功！",
+                newCount = newHelpfulnessCount // 前端可以從 response.data.newCount 拿到這個值
+            });
         }
     }
 }

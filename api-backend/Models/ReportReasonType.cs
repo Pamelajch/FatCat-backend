@@ -14,4 +14,6 @@ public partial class ReportReasonType
     public bool IsActive { get; set; }
 
     public int AdminId { get; set; }
+    public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>();
+
 }

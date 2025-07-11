@@ -43,5 +43,7 @@ public partial class Review
 
     // 告訴 EF Core，一則 Review 可以擁有多筆 ReviewHelpfulness 紀錄
     public virtual ICollection<ReviewHelpfulness> ReviewHelpfulnesses { get; set; }
+    public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>(); //這是 ReviewReport 要用的~ by rr
+
 
 }
