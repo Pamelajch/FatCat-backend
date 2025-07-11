@@ -28,14 +28,14 @@ builder.Services.AddCors(options =>
                    .AllowAnyHeader();        
         });
     //signalr專用
-    options.AddPolicy(name: "SignalRCorsPolicy",
-       policy =>
-       {
-           policy.WithOrigins("http://localhost:5173", "https://localhost:7017")
-                 .AllowAnyHeader()
-                 .AllowAnyMethod()
-                 .AllowCredentials(); // 允許認證資訊
-       });
+    //options.AddPolicy(name: "SignalRCorsPolicy",
+    //   policy =>
+    //   {
+    //       policy.WithOrigins("http://localhost:5178", "https://localhost:7017")
+    //             .AllowAnyHeader()
+    //             .AllowAnyMethod()
+    //             .AllowCredentials(); // 允許認證資訊
+    //   });
 });
 
 //設定JWT認證
@@ -55,7 +55,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 // 添加 SignalR
-builder.Services.AddSignalR();
+//builder.Services.AddSignalR();
 
 //註冊JWT自定義服務
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -93,8 +93,8 @@ app.MapControllers();
 
 
 // 添加 SignalR Hub 路由將 "SignalRCorsPolicy" 應用到這個 Hub 上
-app.MapHub<api_backend.Hubs.ChatHub>("/chatHub")
-   .RequireCors("SignalRCorsPolicy");
+//app.MapHub<api_backend.Hubs.ChatHub>("/chatHub")
+//   .RequireCors("SignalRCorsPolicy");
 
 
 // 添加管理員後台路由
