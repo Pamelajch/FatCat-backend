@@ -33,18 +33,16 @@ namespace api_backend.Controllers
                 .OrderByDescending(f => f.CreatedAt)
                 .Select(f => new FavoriteItemDto
                 {
-                    ProductId = f.ProductId,
+                    ProductId = f.Product.ProductsId,
                     ProductName = f.Product.Name,
-                    // --- 👇👇👇【關鍵修改在這裡】👇👇👇 ---
-                    // 我們把 img.IsMain == true 改成了 img.IsMain == 1
-                    // 這樣就是用 byte 和 byte 進行比較，語法正確
-                    ProductImageUrl = f.Product.ProductImages
-                                       .FirstOrDefault(img => img.IsMain == 1)
-                                       .ImageUrl,
                     ProductPrice = f.Product.Price,
-                    CreatedAt = f.CreatedAt
+                    // 從多張圖片中，選出第一張或標記為 IsMain 的那張
+                    ProductImageUrl = f.Product.ProductImages
+                                 .OrderBy(img => img.IsMain == 1 ? 0 : 1) // 優先選主圖
+                                 .Select(img => img.ImageUrl)
+                                 .FirstOrDefault() ?? "/images/default-placeholder.png" // 如果沒有圖片，給一個預設路徑
                 })
-                .ToListAsync();
+        .ToListAsync();
 
             return Ok(favorites);
         }
