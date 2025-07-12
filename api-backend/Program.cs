@@ -30,20 +30,8 @@ builder.Services.AddCors(options =>
     //signalr專用
     options.AddPolicy(name: "SignalRCorsPolicy",
        policy =>
-       {
-           policy.WithOrigins("http://localhost:5173",
-                        "http://localhost:5174",
-                        "http://localhost:5175",
-                        "http://localhost:5176",
-                        "http://localhost:5177",
-                        "http://localhost:5178",
-                        "http://localhost:5179",
-                        "http://localhost:5180",
-                        "http://localhost:5181",
-                        "http://localhost:5182",
-                        "http://localhost:5183",
-                        "http://localhost:5184",
-               "https://localhost:7017")
+       {//69~92 By rr
+           policy.WithOrigins("http://localhost:5180","https://localhost:7017")
                  .AllowAnyHeader()
                  .AllowAnyMethod()
                  .AllowCredentials(); // 允許認證資訊
