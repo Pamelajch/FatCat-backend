@@ -1,5 +1,6 @@
 ﻿using api_backend.Models;
 using api_backend.rrDOTs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -24,15 +25,21 @@ namespace api_backend.Controllers
 
         // GET: api/products/5/reviews
         [HttpGet("products/{productId}/reviews")]
+        // [Authorize] // 👈 我們可以先「不」強制要求登入，讓所有人都能看評論
         public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviewsForProduct(int productId)
         {
-            // --- 👇👇👇會員ID 記得改👇👇👇 ---
-            var currentUserId = 1; // 之後從 Token 拿
+            // 👇 優雅地嘗試獲取 UserId
+            int? currentUserId = null; // 預設為 null (未登入)
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out var parsedUserId))
+            {
+                currentUserId = parsedUserId; // 如果有登入且 Token 有效，就賦值
+            }
 
             var reviewDtos = await _context.Reviews
                 .Where(r => r.ProductsId == productId && r.Status == true)
                 .Include(r => r.User)
-                .Include(r => r.Admin)
+                .Include(r => r.Admin) // 👈 修正點：避免 Admin 為 null 時出錯
                 .Include(r => r.Product)
                 .Include(r => r.ReviewAttachments)
                 .Include(r => r.ReviewHelpfulnesses)
@@ -41,9 +48,6 @@ namespace api_backend.Controllers
                 {
                     ReviewId = r.ReviewId,
                     ProductId = r.ProductsId,
-                    // --- 👇👇👇【關鍵修改】👇👇👇 ---
-                    // 使用 ?. 安全地存取關聯物件的屬性
-                    // 如果 r.Product 是 null，ProductName 就會是 null，而不會導致錯誤
                     ProductName = r.Product.Name,
                     UserId = r.UserId,
                     UserName = r.User.Name,
@@ -52,13 +56,15 @@ namespace api_backend.Controllers
                     CreatedAt = r.CreatedAt,
                     Status = r.Status,
                     Response = r.Response,
-                    AdminName = r.Admin.Name,
+                    AdminName = r.Admin != null ? r.Admin.Name : null, // 👈 加上 null 檢查
                     RespondedAt = r.RespondedAt,
                     HelpfulnessCount = r.ReviewHelpfulnesses.Count(h => h.VoteType == true),
-                    CurrentUserVote = r.ReviewHelpfulnesses
-                               .Where(h => h.UserId == currentUserId)
-                               .Select(h => (bool?)h.VoteType)
-                               .FirstOrDefault(),
+                    CurrentUserVote = currentUserId.HasValue // 只有在 currentUserId 有值 (已登入) 的情況下才去計算
+                        ? r.ReviewHelpfulnesses
+                             .Where(h => h.UserId == currentUserId.Value)
+                             .Select(h => (bool?)h.VoteType)
+                             .FirstOrDefault()
+                        : null, // 未登入則直接給 null
                     Attachments = r.ReviewAttachments.Select(a => new ReviewAttachmentDto
                     {
                         FilePath = a.FilePath,
@@ -71,7 +77,8 @@ namespace api_backend.Controllers
         }
 
         // POST: api/products/5/reviews (使用者新增一則評論)
-        [HttpPost]
+        [HttpPost("products/{productId}/reviews")]
+        [Authorize]
         public async Task<ActionResult<ReviewDto>> PostReview(int productId, [FromForm] ReviewCreateDto createDto)
         {
             if (!ModelState.IsValid)
@@ -79,7 +86,11 @@ namespace api_backend.Controllers
                 return BadRequest(ModelState);
             }
 
-            var currentUserId = 1; // 之後從 Token 拿
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+            }
 
             // 建立主要的 Review 物件
             var review = new Review
@@ -177,11 +188,14 @@ namespace api_backend.Controllers
 
         // POST: api/reviews/5/report (使用者檢舉一則評論)
         [HttpPost("reviews/{reviewId}/report")]
+        [Authorize]
         public async Task<IActionResult> ReportReview(int reviewId, [FromBody] ReviewReportCreateDto reportDto)
         {
-            // 【重要】這裡需要拿到當前登入的使用者 ID
-            // 現在你用的是固定的 1，未來會從 JWT Token 或 Session 中解析出來
-            var currentUserId = 1;
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+            }
 
             // 檢查評論是否存在
             var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
@@ -210,10 +224,14 @@ namespace api_backend.Controllers
         // --- 👇👇👇【有用 沒用嚕】👇👇👇 
         // POST: api/reviews/5/helpfulness---路由改成以 / 開頭的絕對路徑，避免與 Controller 的路由衝突
         [HttpPost("reviews/{reviewId}/helpfulness")]
+        [Authorize]
         public async Task<IActionResult> VoteForReview(int reviewId, [FromBody] ReviewHelpfulnessDto helpfulnessDto)
         {
-            // 【重要】這裡需要拿到當前登入的使用者 ID
-            var currentUserId = 1; // 之後從 JWT Token 或 Session 中解析
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+            }
 
             var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
             if (!reviewExists)
