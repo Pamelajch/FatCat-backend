@@ -24,9 +24,16 @@ namespace api_backend.Controllers
         //GET: api/feedback/reports
         //檔案：Controllers/FeedbackController.cs
        [HttpGet("reports")]
+       [Authorize]
         public async Task<ActionResult<IEnumerable<ReportDto>>> GetMyReports()
         {
-            var currentUserId = 2;
+            //var currentUserId = 2;
+
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+            }
 
             // --- 👇👇👇【修正版的 Join 邏輯】👇👇👇 ---
             var query = from report in _context.ReviewReports
