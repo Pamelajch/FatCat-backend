@@ -1,5 +1,6 @@
 ﻿using api_backend.Models;
 using api_backend.rrDOTs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -22,9 +23,16 @@ namespace api_backend.Controllers
 
         // GET: api/favorites
         [HttpGet]
+        [Authorize]
         public async Task<ActionResult<IEnumerable<FavoriteItemDto>>> GetMyFavorites()
         {
-            var currentUserId = 1; // 假設目前登入的使用者 ID 是 1
+            //var currentUserId = 1; 
+
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+            }
 
             var favorites = await _context.Favorites
                 .Where(f => f.UserId == currentUserId)
@@ -49,9 +57,14 @@ namespace api_backend.Controllers
 
         // POST: api/favorites
         [HttpPost]
+        [Authorize]
         public async Task<IActionResult> AddFavorite([FromBody] AddFavoriteDto addFavoriteDto)
         {
-            var currentUserId = 1;
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+            }
 
             var existingFavorite = await _context.Favorites
                 .FirstOrDefaultAsync(f => f.UserId == currentUserId && f.ProductId == addFavoriteDto.ProductId);
@@ -76,9 +89,14 @@ namespace api_backend.Controllers
 
         // DELETE: api/favorites/5
         [HttpDelete("{productId}")]
+        [Authorize]
         public async Task<IActionResult> DeleteFavorite(int productId)
         {
-            var currentUserId = 1;
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+            }
 
             var favorite = await _context.Favorites
                 .FirstOrDefaultAsync(f => f.UserId == currentUserId && f.ProductId == productId);
