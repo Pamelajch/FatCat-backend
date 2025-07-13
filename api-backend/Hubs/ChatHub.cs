@@ -43,7 +43,7 @@ namespace api_backend.Hubs
 
             UserConnections[Context.ConnectionId] = userId;
             await Groups.AddToGroupAsync(Context.ConnectionId, $"User_{userId}");
-            _logger.LogInformation("使用者 {UserId} 已上線", userId); 
+            _logger.LogInformation("使用者 {UserId} 已上線", userId);
             await Clients.Group("Admins").SendAsync("UserOnline", userId);
         }
 
