@@ -52,6 +52,23 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
         };
+        // 【讓 JWT 驗證也能處理 SignalR 的 Token 】
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // SignalR 會把 Token 放在 access_token 這個查詢參數裡
+                var accessToken = context.Request.Query["access_token"];
+
+                // 如果是連到 chatHub，且 Token 存在，就把它設定給驗證系統
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/chatHub"))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            }
+        };
     });
 
 // 添加 SignalR
@@ -59,6 +76,7 @@ builder.Services.AddSignalR();
 
 //註冊JWT自定義服務
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IAdminAuthService, AdminAuthService>(); // rr 註冊管理員驗證服務
 builder.Services.AddScoped<JwtService>();
 
 builder.Services.AddControllers();

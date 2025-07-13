@@ -67,5 +67,44 @@ namespace api_backend.Services
             var expiryHours = rememberMe ? 720 : 1;
             return DateTime.UtcNow.AddHours(expiryHours);
         }
+
+        //--------------------------------------------------------------------------
+        //以下是rr 新增 管理員登入用的
+        public string GenerateTokenForAdmin(Admin admin, bool rememberMe = false)
+        {
+            // 1. 沿用 jj 的過期時間邏輯
+            var expiryHours = rememberMe ? 720 : 1; // 記住我:30天, 否則:1小時
+
+            // 2. 建立專屬於 Admin 的 Claims
+            var claims = new[]
+            {
+        new Claim("AdminId", admin.AdminId.ToString()),
+        new Claim(ClaimTypes.Name, admin.Name),
+        new Claim(ClaimTypes.Email, admin.Email),
+        new Claim(ClaimTypes.Role, admin.Role),
+
+        // 3.和 jj 一樣的標準 Claims (Jti, Iat)，確保 Token 結構一致
+        new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+        new Claim(JwtRegisteredClaimNames.Iat, new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
+    };
+
+            // 4. Token 的其他設定 (金鑰、發行者、受眾) 完全沿用，確保加密和驗證方式一致
+            var key = _configuration["Jwt:Key"];
+            var issuer = _configuration["Jwt:Issuer"];
+            var audience = _configuration["Jwt:Audience"];
+
+            var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
+            var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
+
+            var token = new JwtSecurityToken(
+                  issuer: issuer,
+                  audience: audience,
+                  claims: claims,
+                  expires: DateTime.UtcNow.AddHours(expiryHours),
+                  signingCredentials: credentials
+            );
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
     }
 }
