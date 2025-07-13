@@ -25,10 +25,10 @@ namespace api_backend.Controllers
 
         // GET: api/products/5/reviews
         [HttpGet("products/{productId}/reviews")]
-        // [Authorize] // 👈 我們可以先「不」強制要求登入，讓所有人都能看評論
+        // [Authorize] //先不強制要求登入，讓所有人都能看評論
         public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviewsForProduct(int productId)
         {
-            // 👇 優雅地嘗試獲取 UserId
+            //  嘗試獲取 UserId
             int? currentUserId = null; // 預設為 null (未登入)
             var userIdStr = User.FindFirst("UserId")?.Value;
             if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out var parsedUserId))
@@ -39,7 +39,7 @@ namespace api_backend.Controllers
             var reviewDtos = await _context.Reviews
                 .Where(r => r.ProductsId == productId && r.Status == true)
                 .Include(r => r.User)
-                .Include(r => r.Admin) // 👈 修正點：避免 Admin 為 null 時出錯
+                .Include(r => r.Admin) // 避免 Admin 為 null 時出錯
                 .Include(r => r.Product)
                 .Include(r => r.ReviewAttachments)
                 .Include(r => r.ReviewHelpfulnesses)
