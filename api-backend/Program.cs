@@ -37,7 +37,7 @@ builder.Services.AddCors(options =>
                  .AllowCredentials(); // 允許認證資訊
        });
 });
-
+   
 //設定JWT認證
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
