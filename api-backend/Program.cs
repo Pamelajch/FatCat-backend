@@ -71,6 +71,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+// 註冊 AWS IVS 服務
+//builder.Services.AddAWSService<IAmazonIVS>(builder.Configuration.GetAWSOptions());
+// 註冊我們的 LiveStreamService
+//builder.Services.AddScoped<LiveStreamService>();
 // 添加 SignalR
 builder.Services.AddSignalR();
 
