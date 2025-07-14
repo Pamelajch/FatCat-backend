@@ -37,7 +37,7 @@ namespace api_backend.Controllers
             var admin = await _context.Admins
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Email == loginDto.Email);
-
+            
             // 在回傳的 JSON 中，同時包含 token 和 admin 的基本資料
             return Ok(new
             {
