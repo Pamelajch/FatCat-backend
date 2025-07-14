@@ -80,7 +80,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-
+    
 
 
 //套用CORS權限(在program.cs套用，會影響專案所有的api控制器)
