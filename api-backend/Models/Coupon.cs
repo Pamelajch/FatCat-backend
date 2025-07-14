@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace api_backend.Models;
 
@@ -18,4 +19,8 @@ public partial class Coupon
     public DateTime Expirydate { get; set; }
 
     public int CoupontypeId { get; set; }
+
+    [Column("minimum_purchase")]
+    public int MinimumPurchase { get; set; }
+
 }
