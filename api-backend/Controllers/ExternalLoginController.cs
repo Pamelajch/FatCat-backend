@@ -23,6 +23,18 @@ namespace api_backend.Controllers
             _logger = logger;
         }
 
+        // 測試端點 - 不需要認證
+        // GET: api/ExternalLogin/test
+        [HttpGet("test")]
+        public IActionResult Test()
+        {
+            return Ok(new { 
+                message = "ExternalLogin API 正常運作", 
+                timestamp = DateTime.UtcNow,
+                version = "1.0.0"
+            });
+        }
+
         // 取得使用者的外部登入資訊
         // GET: api/ExternalLogin/connections
         [Authorize]
@@ -32,8 +44,8 @@ namespace api_backend.Controllers
             try
             {
                 // 從 Claims 中取得用戶 ID
-                // NameIdentifier 是一個標準的 Claim Type，用來表示用戶的唯一識別碼
-                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+                // 使用與其他控制器一致的 UserId claim
+                var userIdClaim = User.FindFirst("UserId");
                 // 檢查用戶 ID 是否存在且可轉換為整數
                 if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
                 {
@@ -61,7 +73,7 @@ namespace api_backend.Controllers
             try
             {
                 // 從 Claims 中取得用戶 ID
-                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+                var userIdClaim = User.FindFirst("UserId");
 
                 // 如果用戶 ID Claim 不存在或無法轉換為整數，則返回未授權
                 if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
@@ -107,7 +119,7 @@ namespace api_backend.Controllers
         {
             try
             {
-                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+                var userIdClaim = User.FindFirst("UserId");
                 if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
                 {
                     return Unauthorized(new { message = "無效的用戶身份" });
