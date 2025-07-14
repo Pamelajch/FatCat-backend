@@ -95,6 +95,50 @@ namespace api_backend.Controllers
             return Ok(product);
         }
 
+        //給ProductList用
+        [HttpGet("filter")]
+        public IActionResult FilterProducts(
+            int? categoryId,
+            int? sortId,
+            int? minPrice,
+            int? maxPrice)
+        {
+            var query = _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.Sort)
+                .Include(p => p.ProductImages)
+                .Where(p => p.IsDeleted == 0 && p.Status == 1) // 只抓「未刪除」且「上架中」商品
+                .AsQueryable();
+
+            if (categoryId.HasValue)
+                query = query.Where(p => p.CategoryId == categoryId.Value);
+
+            if (sortId.HasValue)
+                query = query.Where(p => p.SortId == sortId.Value);
+
+            if (minPrice.HasValue)
+                query = query.Where(p => p.Price >= minPrice.Value);
+
+            if (maxPrice.HasValue)
+                query = query.Where(p => p.Price <= maxPrice.Value);
+
+            var result = query.Select(p => new
+            {
+                p.ProductsId,
+                p.Name,
+                p.Description,
+                p.Price,
+                p.Stock,
+                p.Status,
+                StatusText = p.Status == 1 ? "上架中" : "已下架",
+                CategoryName = p.Category.Name,
+                SortName = p.Sort.Name,
+                ImageUrl = p.ProductImages.FirstOrDefault(i => i.IsMain == 1).ImageUrl
+            });
+
+            return Ok(result);
+        }
+
         // POST: api/Products
         [HttpPost]
         public async Task<ActionResult<Product>> PostProduct(Product product)
