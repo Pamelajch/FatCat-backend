@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace api_backend.Models;
 
@@ -31,7 +32,6 @@ public partial class ReviewReport
     public virtual ReportStatus ReportStatus { get; set; }
     // Admin 的關聯在 ReportStatus 上，所以這裡不用加
 
-    public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>();
     public virtual Admin Admin { get; set; }
 
 

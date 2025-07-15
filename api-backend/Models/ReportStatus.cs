@@ -7,14 +7,14 @@ namespace api_backend.Models;
 
 public partial class ReportStatus
 {
-    public short ReportStatusId { get; set; }
+    public int ReportStatusId { get; set; }
 
     public string StatusName { get; set; }
 
     public int AdminId { get; set; }
 
     public virtual Admin Admin { get; set; }
-    public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>();
 
+     public virtual ICollection<ReviewReport> ReviewReports { get; set; } = new List<ReviewReport>();
 
 }

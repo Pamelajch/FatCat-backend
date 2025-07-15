@@ -34,10 +34,11 @@ builder.Services.AddCors(options =>
            policy.WithOrigins("http://localhost:5180", "https://localhost:7017")
                  .AllowAnyHeader()
                  .AllowAnyMethod()
-                 .AllowCredentials(); // 允許認證資訊~
+                 .AllowCredentials(); // 允許認證資訊
        });
 });
-   
+
+
 //設定JWT認證
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

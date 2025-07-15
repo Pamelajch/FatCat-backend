@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using api_backend.Models;
+using api_backend.rrDOTs;
 
 namespace api_backend.Controllers
 {
@@ -28,17 +29,30 @@ namespace api_backend.Controllers
         }
 
         // GET: api/ReviewReports/5
-        [HttpGet("{id}")]
-        public async Task<ActionResult<ReviewReport>> GetReviewReport(int id)
+        //[HttpGet("{id}")]
+        [HttpGet("user/{userId}")]
+        public async Task<ActionResult<IEnumerable<ReportDto>>> GetUserReports(int userId)
         {
-            var reviewReport = await _context.ReviewReports.FindAsync(id);
-
-            if (reviewReport == null)
-            {
-                return NotFound();
-            }
-
-            return reviewReport;
+            // 這裡回傳你原本的 ReportDto，這樣就不會影響前台功能
+            return await _context.ReviewReports
+                .Where(r => r.UserId == userId)
+                .Include(r => r.Review)
+                .Include(r => r.ReasonType)
+                .Include(r => r.ReportStatus)
+                .Include(r => r.Admin)
+                .Select(r => new ReportDto
+                {
+                    ReportId = r.ReportId,
+                    CreatedAt = r.CreatedAt,
+                    ReportedReviewId = r.ReviewId,
+                    ReportedReviewComment = r.Review.Comment,
+                    ReasonName = r.ReasonType.ReasonName,
+                    ReasonComment = r.ReasonComment,
+                    StatusId = r.ReportStatusId,
+                    StatusName = r.ReportStatus.StatusName,
+                    AdminName = r.Admin != null ? r.Admin.Name : null
+                })
+                .ToListAsync();
         }
 
         // PUT: api/ReviewReports/5
@@ -103,5 +117,90 @@ namespace api_backend.Controllers
         {
             return _context.ReviewReports.Any(e => e.ReportId == id);
         }
+
+
+        // --- 以下是為「後台管理」新增的端點 ---
+
+        // GET: api/ReviewReports/admin-view
+        // 這個端點專門給後台管理頁面使用，回傳管理者需要的完整資訊
+
+        // 檔案: ReviewReportsController.cs
+
+        // 檔案: api_backend/Controllers/ReviewReportsController.cs
+        [HttpGet("admin-view")]
+        public async Task<ActionResult<IEnumerable<AdminReviewReportDto>>> GetReportsForAdmin([FromQuery] int? statusId)
+        {
+            var query = _context.ReviewReports
+                .Include(r => r.Review)
+                .Include(r => r.User)
+                .Include(r => r.ReasonType)
+                .Include(r => r.ReportStatus)
+                .Include(r => r.Admin)
+                .AsQueryable();
+
+            if (statusId.HasValue)
+            {
+                query = query.Where(r => r.ReportStatusId == statusId.Value);
+            }
+
+            var reports = await query
+                .OrderByDescending(r => r.CreatedAt)
+                .Select(r => new AdminReviewReportDto
+                {
+                    ReportId = r.ReportId,
+                    ReviewId = r.ReviewId,
+                    ReviewContent = r.Review.Comment,      // 請再次確認你 Review Model 中的屬性名
+                    UserId = r.UserId,
+                    ReporterUserName = r.User.Name,      // 請再次確認你 User Model 中的屬性名
+                    ReasonName = r.ReasonType.ReasonName,
+                    ReasonComment = r.ReasonComment,
+                    CreatedAt = r.CreatedAt,
+                    ReportStatusId = r.ReportStatusId,
+                    StatusName = r.ReportStatus.StatusName,
+                    AdminId = r.AdminId,
+                    AdminUserName = r.Admin != null ? r.Admin.Name : "N/A", 
+                    ProcessedAt = r.ProcessedAt
+                })
+                .ToListAsync();
+
+            return Ok(reports);
+        }
+
+        //審核檢舉通過或不通過
+        [HttpPut("{id}/status")]
+        public async Task<IActionResult> UpdateReportStatus(int id, [FromBody] UpdateReportStatusDto dto)
+        {
+            // 1. 根據 ID 找出要更新的檢舉紀錄
+            var reviewReport = await _context.ReviewReports.FindAsync(id);
+
+            if (reviewReport == null)
+            {
+                return NotFound("找不到指定的檢舉紀錄。");
+            }
+
+            // 2. 更新欄位
+            reviewReport.ReportStatusId = dto.NewStatusId;
+            reviewReport.AdminId = dto.AdminId;
+            reviewReport.ProcessedAt = DateTime.UtcNow; // 使用 UTC 標準時間，避免時區問題
+
+            try
+            {
+                // 3. 儲存變更到資料庫
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex)
+            {
+                // 如果儲存失敗，回傳錯誤
+                return StatusCode(500, $"更新資料庫時發生錯誤: {ex.Message}");
+            }
+
+            // 4. 回傳成功 (NoContent 通常用於 PUT/DELETE 成功後)
+            return NoContent();
+        }
+        
     }
+
 }
+
+
+
