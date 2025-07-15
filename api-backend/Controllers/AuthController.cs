@@ -477,5 +477,170 @@ namespace api_backend.Controllers
             }
         }
 
+        // Google 登入
+        // POST: api/Auth/google-login
+        [HttpPost("google-login")]
+        public async Task<IActionResult> GoogleLogin([FromBody] ExternalLoginRequestDTO request)
+        {
+            try
+            {
+                _logger.LogInformation("收到 Google 登入請求: {Email}", request.Email);
+
+                // 1. 驗證必要參數
+                if (string.IsNullOrEmpty(request.AccessToken) || 
+                    string.IsNullOrEmpty(request.ProviderId) || 
+                    string.IsNullOrEmpty(request.Email))
+                {
+                    return BadRequest(new { 
+                        success = false, 
+                        message = "請提供完整的 Google 登入資訊" 
+                    });
+                }
+
+                // 2. 驗證 Google Token
+                var isValidToken = await _externalLoginService.ValidateExternalTokenAsync(
+                    "Google", request.AccessToken);
+                
+                if (!isValidToken)
+                {
+                    return BadRequest(new { 
+                        success = false, 
+                        message = "無效的 Google Token" 
+                    });
+                }
+
+                // 3. 檢查此 Google 帳號是否已綁定
+                var existingBinding = await _context.ExternalLogins
+                    .FirstOrDefaultAsync(el => 
+                        el.LoginProvider == "Google" && 
+                        el.ProviderId == request.ProviderId);
+
+                if (existingBinding != null)
+                {
+                    // 3a. 已綁定 - 取得對應的用戶資料
+                    var user = await _context.Users
+                        .FirstOrDefaultAsync(u => u.UserId == existingBinding.UserId);
+                    
+                    if (user == null)
+                    {
+                        return BadRequest(new { 
+                            success = false, 
+                            message = "綁定的用戶帳號不存在，請聯繫客服" 
+                        });
+                    }
+                    
+                    _logger.LogInformation("Google 帳號已綁定，用戶ID: {UserId}", user.UserId);
+
+                    // 更新最後登入時間
+                    user.LastLogin = DateTime.UtcNow;
+                    await _context.SaveChangesAsync();
+
+                    // 生成 JWT Token - 直接使用 JwtService
+                    var jwtService = HttpContext.RequestServices.GetRequiredService<JwtService>();
+                    var token = jwtService.GenerateToken(user, false); // false = 不記住我
+                    var tokenExpiry = jwtService.GetTokenExpiry(false);
+
+                    var loginResponse = new LoginResponseDTO
+                    {
+                        Token = token,
+                        UserId = user.UserId,
+                        Name = user.Name,
+                        Email = user.Email,
+                        ExpiresAt = tokenExpiry,
+                        PicPath = user.PicPath
+                    };
+
+                    return Ok(new
+                    {
+                        success = true,
+                        message = "Google 登入成功",
+                        data = loginResponse
+                    });
+                }
+                else
+                {
+                    // 3b. 未綁定 - 檢查是否有相同 Email 的用戶
+                    var existingUser = await _context.Users
+                        .FirstOrDefaultAsync(u => u.Email == request.Email);
+
+                    if (existingUser != null)
+                    {
+                        // 有相同 Email 的用戶，建議綁定到現有帳號
+                        return Ok(new
+                        {
+                            success = false,
+                            needBinding = true,
+                            message = "此電子郵件已被註冊。請先登入您的帳號，然後在個人設定中綁定 Google。",
+                            email = request.Email
+                        });
+                    }
+
+                    // 沒有相同 Email，創建新用戶並自動綁定
+                    _logger.LogInformation("創建新用戶並綁定 Google: {Email}", request.Email);
+
+                    var newUser = new User
+                    {
+                        Name = request.Name ?? "Google 用戶",
+                        Email = request.Email,
+                        // 為第三方登入用戶生成隨機密碼
+                        Password = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString()),
+                        Registerdate = DateTime.UtcNow,
+                        LastLogin = DateTime.UtcNow,
+                        Status = 1,
+                        IsThirdparty = true // 標記為第三方用戶
+                    };
+
+                    _context.Users.Add(newUser);
+                    await _context.SaveChangesAsync();
+
+                    // 創建第三方登入記錄
+                    var externalLogin = new ExternalLogin
+                    {
+                        UserId = newUser.UserId,
+                        LoginProvider = "Google",
+                        ProviderId = request.ProviderId,
+                        Token = request.AccessToken,
+                        Createdate = DateTime.UtcNow
+                    };
+
+                    _context.ExternalLogins.Add(externalLogin);
+                    await _context.SaveChangesAsync();
+
+                    _logger.LogInformation("新用戶創建成功，用戶ID: {UserId}, Google 綁定完成", newUser.UserId);
+
+                    // 生成 JWT Token
+                    var jwtService = HttpContext.RequestServices.GetRequiredService<JwtService>();
+                    var token = jwtService.GenerateToken(newUser, false); // false = 不記住我
+                    var tokenExpiry = jwtService.GetTokenExpiry(false);
+
+                    var loginResponse = new LoginResponseDTO
+                    {
+                        Token = token,
+                        UserId = newUser.UserId,
+                        Name = newUser.Name,
+                        Email = newUser.Email,
+                        ExpiresAt = tokenExpiry,
+                        PicPath = newUser.PicPath
+                    };
+
+                    return Ok(new
+                    {
+                        success = true,
+                        message = "Google 帳號註冊並登入成功",
+                        isNewUser = true,
+                        data = loginResponse
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Google 登入處理失敗: {Message}", ex.Message);
+                return StatusCode(500, new { 
+                    success = false, 
+                    message = "伺服器內部錯誤，請稍後再試" 
+                });
+            }
+        }
+
     }
 }

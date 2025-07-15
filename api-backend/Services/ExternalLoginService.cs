@@ -150,9 +150,85 @@ namespace api_backend.Services
         //驗證外部登入的Token
         public async Task<bool> ValidateExternalTokenAsync(string provider, string token)
         {
-            // 這裡需要實作各個第三方平台的 token 驗證
-            // 目前先返回 true，後續可以加入真正的驗證邏輯
-            return await Task.FromResult(true);
+            try
+            {
+                switch (provider.ToLower())
+                {
+                    case "google":
+                        return await ValidateGoogleTokenAsync(token);
+                    case "facebook":
+                        return await ValidateFacebookTokenAsync(token);
+                    case "line":
+                        return await ValidateLineTokenAsync(token);
+                    default:
+                        _logger.LogWarning("Unsupported login provider: {Provider}", provider);
+                        return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error validating external token for provider {Provider}", provider);
+                return false;
+            }
+        }
+
+        // 驗證 Google Token (Access Token)
+        private async Task<bool> ValidateGoogleTokenAsync(string token)
+        {
+            try
+            {
+                using var httpClient = new HttpClient();
+                // 使用 Google 的 tokeninfo endpoint 來驗證 access token
+                var response = await httpClient.GetAsync($"https://oauth2.googleapis.com/tokeninfo?access_token={token}");
+                
+                if (response.IsSuccessStatusCode)
+                {
+                    var content = await response.Content.ReadAsStringAsync();
+                    _logger.LogInformation("Google access token validation successful");
+                    return true;
+                }
+                
+                _logger.LogWarning("Google access token validation failed with status: {StatusCode}", response.StatusCode);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error validating Google access token");
+                return false;
+            }
+        }
+
+        // 驗證 Facebook Token
+        private async Task<bool> ValidateFacebookTokenAsync(string token)
+        {
+            try
+            {
+                using var httpClient = new HttpClient();
+                var response = await httpClient.GetAsync($"https://graph.facebook.com/me?access_token={token}");
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error validating Facebook token");
+                return false;
+            }
+        }
+
+        // 驗證 LINE Token
+        private async Task<bool> ValidateLineTokenAsync(string token)
+        {
+            try
+            {
+                using var httpClient = new HttpClient();
+                httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                var response = await httpClient.GetAsync("https://api.line.me/v2/profile");
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error validating LINE token");
+                return false;
+            }
         }
 
 
