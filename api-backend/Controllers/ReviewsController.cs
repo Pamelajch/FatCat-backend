@@ -186,38 +186,42 @@ namespace api_backend.Controllers
             return Ok(reasons);
         }
 
+        
         // POST: api/reviews/5/report (使用者檢舉一則評論)
         [HttpPost("reviews/{reviewId}/report")]
-        [Authorize]
-        public async Task<IActionResult> ReportReview(int reviewId, [FromBody] ReviewReportCreateDto reportDto)
+        [Authorize] // 強烈建議保持驗證，確保只有登入者能檢舉
+        public async Task<IActionResult> ReportReview(int reviewId, [FromBody] ReportSubmissionDto reportDto)
         {
+            // 1. 安全地獲取當前登入的使用者 ID
             var userIdStr = User.FindFirst("UserId")?.Value;
             if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
             {
                 return Unauthorized("無效的 Token 或找不到使用者 ID。");
             }
 
-            // 檢查評論是否存在
-            var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
+            // 2. 檢查被檢舉的評論是否存在
+            var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId && r.Status == true);
             if (!reviewExists)
             {
                 return NotFound("找不到要檢舉的評論。");
             }
 
-            // 建立新的檢舉報告
+            // 3. 建立新的檢舉報告
             var newReport = new ReviewReport
             {
                 ReviewId = reviewId,
-                UserId = currentUserId,
+                UserId = currentUserId, // 永遠使用從 Token 解析出來的 ID，最安全
                 ReasonTypeId = reportDto.ReasonTypeId,
                 ReasonComment = reportDto.ReasonComment,
-                CreatedAt = DateTime.UtcNow,
-                ReportStatusId = 0 // 預設為「待處理」，假設 0 是待處理
+                CreatedAt = DateTime.Now, // 使用你決定的伺服器本地時間
+                ReportStatusId = 0,       // 預設為「待處理」
             };
 
+            // 4. 新增到資料庫並儲存
             _context.ReviewReports.Add(newReport);
             await _context.SaveChangesAsync();
 
+            // 5. 回傳成功訊息給前端
             return Ok(new { message = "感謝您的檢舉，我們將會盡快處理。" });
         }
 
