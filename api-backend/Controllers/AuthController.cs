@@ -312,6 +312,86 @@ namespace api_backend.Controllers
             }
         }
 
+        // 忘記密碼
+        // POST: api/Auth/forgot-password
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDTO request)
+        {
+            try
+            {
+                _logger.LogInformation("收到忘記密碼請求: {Email}", request.Email);
+
+                // 1. 驗證模型狀態
+                if (!ModelState.IsValid)
+                {
+                    var errors = ModelState.Values
+                        .SelectMany(v => v.Errors)
+                        .Select(e => e.ErrorMessage);
+                    return BadRequest(new { success = false, message = "輸入資料無效", errors });
+                }
+
+                // 2. 調用認證服務處理忘記密碼
+                var result = await _authService.ForgotPasswordAsync(request);
+
+                if (result)
+                {
+                    return Ok(new { 
+                        success = true, 
+                        message = "如果該電子郵件地址存在於我們的系統中，您將收到重設密碼的郵件" 
+                    });
+                }
+                else
+                {
+                    return BadRequest(new { success = false, message = "處理請求時發生錯誤" });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "忘記密碼處理錯誤");
+                return StatusCode(500, new { success = false, message = "伺服器內部錯誤" });
+            }
+        }
+
+        // 重設密碼
+        // POST: api/Auth/reset-password
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDTO request)
+        {
+            try
+            {
+                _logger.LogInformation("收到重設密碼請求: {Email}", request.Email);
+
+                // 1. 驗證模型狀態
+                if (!ModelState.IsValid)
+                {
+                    var errors = ModelState.Values
+                        .SelectMany(v => v.Errors)
+                        .Select(e => e.ErrorMessage);
+                    return BadRequest(new { success = false, message = "輸入資料無效", errors });
+                }
+
+                // 2. 調用認證服務處理重設密碼
+                var result = await _authService.ResetPasswordAsync(request);
+
+                if (result)
+                {
+                    return Ok(new { success = true, message = "密碼重設成功，請使用新密碼登入" });
+                }
+                else
+                {
+                    return BadRequest(new { 
+                        success = false, 
+                        message = "重設密碼失敗，請確認重設連結是否有效或是否已過期" 
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "重設密碼處理錯誤");
+                return StatusCode(500, new { success = false, message = "伺服器內部錯誤" });
+            }
+        }
+
         // Facebook 登入
         // POST: api/Auth/facebook-login
         [HttpPost("facebook-login")]

@@ -21,6 +21,12 @@ namespace api_backend.Services
 
         //變更密碼
         Task<bool> ChangePasswordAsync(int userId,ChangePasswordRequestDTO request);
+
+        //忘記密碼 - 發送重設密碼郵件
+        Task<bool> ForgotPasswordAsync(ForgotPasswordRequestDTO request);
+
+        //重設密碼 - 驗證令牌並重設密碼
+        Task<bool> ResetPasswordAsync(ResetPasswordRequestDTO request);
     }
 
 }

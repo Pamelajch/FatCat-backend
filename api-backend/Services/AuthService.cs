@@ -12,6 +12,9 @@ namespace api_backend.Services
         private readonly TeamDb2Context _context;
         private readonly JwtService _jwtService;
 
+        // 暫存重設令牌的字典 (生產環境應該使用資料庫或Redis)
+        private static readonly Dictionary<string, (string Email, DateTime Expiry)> _resetTokens = new();
+
         //建構函式：依賴注入資料庫上下文和JWT服務
         //用於存取資料庫和生成Token
         public AuthService(TeamDb2Context context, JwtService jwtService)
@@ -241,6 +244,139 @@ namespace api_backend.Services
                 // 記錄錯誤
                 Console.WriteLine($"密碼變更錯誤: {ex.Message}");
                 return false; // 密碼變更失敗
+            }
+        }
+
+        // 忘記密碼 - 發送重設密碼郵件
+        public async Task<bool> ForgotPasswordAsync(ForgotPasswordRequestDTO request)
+        {
+            try
+            {
+                // 1. 檢查用戶是否存在
+                var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+                if (user == null)
+                {
+                    // 基於安全考量，即使用戶不存在也返回 true
+                    // 避免洩露用戶是否存在的資訊
+                    return true;
+                }
+
+                // 2. 檢查用戶狀態
+                if (user.Status != 1)
+                {
+                    return false; // 帳號被停用
+                }
+
+                // 3. 生成重設令牌 (6位數字 + 時間戳記)
+                var token = GenerateResetToken();
+                var expiry = DateTime.UtcNow.AddHours(1); // 1小時後過期
+
+                // 4. 暫存令牌（生產環境應存在資料庫）
+                _resetTokens[token] = (request.Email, expiry);
+
+                // 5. 清理過期的令牌
+                CleanupExpiredTokens();
+
+                // 6. 在真實環境中，這裡會發送郵件
+                // 開發環境中，我們輸出到控制台
+                Console.WriteLine($"==========================================");
+                Console.WriteLine($"重設密碼令牌已生成");
+                Console.WriteLine($"Email: {request.Email}");
+                Console.WriteLine($"Token: {token}");
+                Console.WriteLine($"過期時間: {expiry:yyyy-MM-dd HH:mm:ss} UTC");
+                Console.WriteLine($"重設連結: https://localhost:5174/reset-password?token={token}&email={Uri.EscapeDataString(request.Email)}");
+                Console.WriteLine($"==========================================");
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"忘記密碼錯誤: {ex.Message}");
+                return false;
+            }
+        }
+
+        // 重設密碼 - 驗證令牌並重設密碼
+        public async Task<bool> ResetPasswordAsync(ResetPasswordRequestDTO request)
+        {
+            try
+            {
+                // 1. 檢查令牌是否存在且未過期
+                if (!_resetTokens.TryGetValue(request.Token, out var tokenData))
+                {
+                    return false; // 令牌不存在
+                }
+
+                if (DateTime.UtcNow > tokenData.Expiry)
+                {
+                    // 令牌已過期，移除它
+                    _resetTokens.Remove(request.Token);
+                    return false;
+                }
+
+                // 2. 檢查 Email 是否匹配
+                if (tokenData.Email != request.Email)
+                {
+                    return false; // Email 不匹配
+                }
+
+                // 3. 查找用戶
+                var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+                if (user == null)
+                {
+                    return false; // 用戶不存在
+                }
+
+                // 4. 檢查用戶狀態
+                if (user.Status != 1)
+                {
+                    return false; // 帳號被停用
+                }
+
+                // 5. 加密新密碼
+                var hashedNewPassword = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+
+                // 6. 更新密碼
+                user.Password = hashedNewPassword;
+
+                // 7. 儲存變更
+                await _context.SaveChangesAsync();
+
+                // 8. 移除已使用的令牌
+                _resetTokens.Remove(request.Token);
+
+                Console.WriteLine($"用戶 {request.Email} 密碼重設成功");
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"重設密碼錯誤: {ex.Message}");
+                return false;
+            }
+        }
+
+        // 生成重設令牌
+        private static string GenerateResetToken()
+        {
+            var random = new Random();
+            var token = random.Next(100000, 999999).ToString(); // 6位數字
+            var timestamp = DateTime.UtcNow.Ticks.ToString()[^6..]; // 時間戳記的後6位
+            return token + timestamp; // 12位令牌
+        }
+
+        // 清理過期的令牌
+        private static void CleanupExpiredTokens()
+        {
+            var now = DateTime.UtcNow;
+            var expiredTokens = _resetTokens
+                .Where(kvp => now > kvp.Value.Expiry)
+                .Select(kvp => kvp.Key)
+                .ToList();
+
+            foreach (var token in expiredTokens)
+            {
+                _resetTokens.Remove(token);
             }
         }
 
