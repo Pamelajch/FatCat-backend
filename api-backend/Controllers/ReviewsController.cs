@@ -168,7 +168,7 @@ namespace api_backend.Controllers
         }
     
 
-        // --- 👇👇👇【檢舉嚕】👇👇👇 ---
+        // --- 【檢舉嚕】 ---
 
         // GET: api/reviews/report-reasons (取得所有可用的檢舉原因)
         [HttpGet("/api/reviews/report-reasons")]
