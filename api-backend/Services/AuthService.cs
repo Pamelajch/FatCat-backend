@@ -11,16 +11,18 @@ namespace api_backend.Services
     {
         private readonly TeamDb2Context _context;
         private readonly JwtService _jwtService;
+        private readonly IEmailService _emailService;
 
         // 暫存重設令牌的字典 (生產環境應該使用資料庫或Redis)
         private static readonly Dictionary<string, (string Email, DateTime Expiry)> _resetTokens = new();
 
-        //建構函式：依賴注入資料庫上下文和JWT服務
-        //用於存取資料庫和生成Token
-        public AuthService(TeamDb2Context context, JwtService jwtService)
+        //建構函式：依賴注入資料庫上下文、JWT服務和郵件服務
+        //用於存取資料庫、生成Token和發送郵件
+        public AuthService(TeamDb2Context context, JwtService jwtService, IEmailService emailService)
         {
             _context = context;
             _jwtService = jwtService;
+            _emailService = emailService;
         }
 
 
@@ -277,15 +279,24 @@ namespace api_backend.Services
                 // 5. 清理過期的令牌
                 CleanupExpiredTokens();
 
-                // 6. 在真實環境中，這裡會發送郵件
-                // 開發環境中，我們輸出到控制台
-                Console.WriteLine($"==========================================");
-                Console.WriteLine($"重設密碼令牌已生成");
-                Console.WriteLine($"Email: {request.Email}");
-                Console.WriteLine($"Token: {token}");
-                Console.WriteLine($"過期時間: {expiry:yyyy-MM-dd HH:mm:ss} UTC");
-                Console.WriteLine($"重設連結: https://localhost:5174/reset-password?token={token}&email={Uri.EscapeDataString(request.Email)}");
-                Console.WriteLine($"==========================================");
+                // 6. 生成重設密碼的完整URL
+                var resetUrl = $"http://localhost:5180/reset-password?token={token}&email={Uri.EscapeDataString(request.Email)}";
+
+                // 7. 發送重設密碼郵件
+                var emailSent = await _emailService.SendPasswordResetEmailAsync(request.Email, token, resetUrl);
+
+                if (emailSent)
+                {
+                    Console.WriteLine($"重設密碼郵件已發送給: {request.Email}");
+                    Console.WriteLine($"重設連結: {resetUrl}");
+                }
+                else
+                {
+                    Console.WriteLine($"發送重設密碼郵件失敗: {request.Email}");
+                    // 如果郵件發送失敗，移除令牌
+                    _resetTokens.Remove(token);
+                    return false;
+                }
 
                 return true;
             }
@@ -301,15 +312,22 @@ namespace api_backend.Services
         {
             try
             {
+                Console.WriteLine($"開始處理重設密碼請求: Email={request.Email}, Token={request.Token}");
+                Console.WriteLine($"當前儲存的令牌數量: {_resetTokens.Count}");
+                
                 // 1. 檢查令牌是否存在且未過期
                 if (!_resetTokens.TryGetValue(request.Token, out var tokenData))
                 {
+                    Console.WriteLine($"令牌不存在: {request.Token}");
                     return false; // 令牌不存在
                 }
+
+                Console.WriteLine($"找到令牌: Email={tokenData.Email}, 過期時間={tokenData.Expiry}");
 
                 if (DateTime.UtcNow > tokenData.Expiry)
                 {
                     // 令牌已過期，移除它
+                    Console.WriteLine($"令牌已過期: {request.Token}");
                     _resetTokens.Remove(request.Token);
                     return false;
                 }
@@ -317,6 +335,7 @@ namespace api_backend.Services
                 // 2. 檢查 Email 是否匹配
                 if (tokenData.Email != request.Email)
                 {
+                    Console.WriteLine($"Email 不匹配: 期望={tokenData.Email}, 實際={request.Email}");
                     return false; // Email 不匹配
                 }
 

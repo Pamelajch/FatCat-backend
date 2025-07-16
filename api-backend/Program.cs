@@ -78,6 +78,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 // 添加 SignalR
 builder.Services.AddSignalR();
 
+//註冊郵件服務 (必須在 AuthService 之前註冊)
+builder.Services.AddScoped<IEmailService, EmailService>();
+
 //註冊JWT自定義服務
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAdminAuthService, AdminAuthService>(); // rr 註冊管理員驗證服務
