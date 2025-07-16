@@ -312,7 +312,7 @@ namespace api_backend.Controllers
 
             if (existingVote != null)
             {
-                // 【優化】只有在投票狀態改變時才更新，避免不必要的資料庫寫入
+                // 【只有在投票狀態改變時才更新，避免不必要的資料庫寫入】
                 if (existingVote.VoteType != helpfulnessDto.IsHelpful)
                 {
                     existingVote.VoteType = helpfulnessDto.IsHelpful;

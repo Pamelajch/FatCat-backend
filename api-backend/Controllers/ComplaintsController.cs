@@ -29,10 +29,8 @@ namespace api_backend.Controllers
         [Authorize]
         public async Task<ActionResult<IEnumerable<ComplaintDto>>> GetMyComplaints()
         {
-            // vvvvvvvvvv 【核心修正】使用你專案中正確的 Claim 名稱 "UserId" vvvvvvvvvvvv
+            
             var userIdStr = User.FindFirst("UserId")?.Value;
-            // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
             if (!int.TryParse(userIdStr, out int currentUserId))
             {
                 return Unauthorized("無法識別使用者身分。");
@@ -96,7 +94,7 @@ namespace api_backend.Controllers
                 Subject = createDto.Subject,
                 ComplaintTypeId = createDto.ComplaintTypeId,
                 Description = createDto.Description,
-                ComplaintStatusId = 1, // 假設 1 = 待處理
+                ComplaintStatusId = 0, // 0 = 待處理
                 CreatedAt = DateTime.Now
             };
 

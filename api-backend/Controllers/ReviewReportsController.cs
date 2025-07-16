@@ -127,44 +127,66 @@ namespace api_backend.Controllers
         // 檔案: ReviewReportsController.cs
 
         // 檔案: api_backend/Controllers/ReviewReportsController.cs
+        // 檔案: /Controllers/ReviewReportsController.cs
+
         [HttpGet("admin-view")]
-        public async Task<ActionResult<IEnumerable<AdminReviewReportDto>>> GetReportsForAdmin([FromQuery] int? statusId)
+        public async Task<ActionResult<IEnumerable<AdminReviewReportDto>>> GetReportsForAdmin()
         {
-            var query = _context.ReviewReports
-                .Include(r => r.Review)
-                .Include(r => r.User)
-                .Include(r => r.ReasonType)
-                .Include(r => r.ReportStatus)
-                .Include(r => r.Admin)
-                .AsQueryable();
-
-            if (statusId.HasValue)
+            try
             {
-                query = query.Where(r => r.ReportStatusId == statusId.Value);
+                // 1. 建立基礎查詢，直接查詢 ReviewReports 主表
+                var query = _context.ReviewReports.AsQueryable();
+
+                // 2. 使用手動 JOIN 來確保所有資料都被撈取
+                //    DefaultIfEmpty() 的作用就是實現 LEFT JOIN
+                var result = await (
+                    from report in query
+
+                    join user in _context.Users on report.UserId equals user.UserId into userGroup
+                    from u in userGroup.DefaultIfEmpty()
+
+                    join review in _context.Reviews on report.ReviewId equals review.ReviewId into reviewGroup
+                    from rev in reviewGroup.DefaultIfEmpty()
+
+                    join reasonType in _context.ReportReasonTypes on report.ReasonTypeId equals reasonType.ReasonTypeId into reasonTypeGroup
+                    from rt in reasonTypeGroup.DefaultIfEmpty()
+
+                    join status in _context.ReportStatuses on report.ReportStatusId equals status.ReportStatusId into statusGroup
+                    from s in statusGroup.DefaultIfEmpty()
+
+                    join admin in _context.Admins on report.AdminId equals admin.AdminId into adminGroup
+                    from adm in adminGroup.DefaultIfEmpty()
+
+                    orderby report.CreatedAt descending
+
+                    // 3. 將結果投影到 DTO，並做 null 檢查，讓程式更健壯
+                    select new AdminReviewReportDto
+                    {
+                        ReportId = report.ReportId,
+                        ReviewId = report.ReviewId,
+                        ReviewContent = rev != null ? rev.Comment : "（沒有評論）",
+                        UserId = report.UserId,
+                        ReporterUserName = u != null ? u.Name : "（使用者不存在）",
+                        ReasonName = rt != null ? rt.ReasonName : "（原因不存在）",
+                        ReasonComment = report.ReasonComment,
+                        CreatedAt = report.CreatedAt,
+                        ReportStatusId = report.ReportStatusId,
+                        StatusName = s != null ? s.StatusName : "（狀態不存在）",
+                        AdminId = report.AdminId,
+                        AdminUserName = adm != null ? adm.Name : "N/A",
+                        ProcessedAt = report.ProcessedAt
+                    }
+                ).ToListAsync();
+
+                return Ok(result);
             }
-
-            var reports = await query
-                .OrderByDescending(r => r.CreatedAt)
-                .Select(r => new AdminReviewReportDto
-                {
-                    ReportId = r.ReportId,
-                    ReviewId = r.ReviewId,
-                    ReviewContent = r.Review.Comment,      // 請再次確認你 Review Model 中的屬性名
-                    UserId = r.UserId,
-                    ReporterUserName = r.User.Name,      // 請再次確認你 User Model 中的屬性名
-                    ReasonName = r.ReasonType.ReasonName,
-                    ReasonComment = r.ReasonComment,
-                    CreatedAt = r.CreatedAt,
-                    ReportStatusId = r.ReportStatusId,
-                    StatusName = r.ReportStatus.StatusName,
-                    AdminId = r.AdminId,
-                    AdminUserName = r.Admin != null ? r.Admin.Name : "N/A", 
-                    ProcessedAt = r.ProcessedAt
-                })
-                .ToListAsync();
-
-            return Ok(reports);
+            catch (Exception ex)
+            {
+                // 如果發生任何預期外的錯誤，回傳詳細訊息方便除錯
+                return StatusCode(500, $"後端查詢時發生錯誤: {ex.Message}");
+            }
         }
+
 
         //審核檢舉通過或不通過
         [HttpPut("{id}/status")]
@@ -181,7 +203,7 @@ namespace api_backend.Controllers
             // 2. 更新欄位
             reviewReport.ReportStatusId = dto.NewStatusId;
             reviewReport.AdminId = dto.AdminId;
-            reviewReport.ProcessedAt = DateTime.Now; 
+            reviewReport.ProcessedAt = DateTime.UtcNow; // 使用 UTC 標準時間，避免時區問題
 
             try
             {
@@ -197,10 +219,7 @@ namespace api_backend.Controllers
             // 4. 回傳成功 (NoContent 通常用於 PUT/DELETE 成功後)
             return NoContent();
         }
-        
+
     }
 
 }
-
-
-
