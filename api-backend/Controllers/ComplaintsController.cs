@@ -136,5 +136,92 @@ namespace api_backend.Controllers
 
             return CreatedAtAction(nameof(GetMyComplaints), new { id = complaint.ComplaintId }, complaint);
         }
+
+        // ====================================================================
+        // Endpoint 4: 【管理者專用】獲取所有申訴列表
+        // GET: /api/complaints/admin-view
+        // ====================================================================
+        [HttpGet("admin-view")]
+        [Authorize] // 假設只有管理者能存取
+        public async Task<ActionResult<IEnumerable<AdminComplaintDto>>> GetComplaintsForAdmin()
+        {
+            var complaints = await _context.Complaints
+                .Include(c => c.User)
+                .Include(c => c.ComplaintType)
+                .Include(c => c.ComplaintStatus)
+                .Include(c => c.Admin)
+                .OrderByDescending(c => c.CreatedAt)
+                .Select(c => new AdminComplaintDto
+                {
+                    ComplaintId = c.ComplaintId,
+                    OrderId = c.OrderId,
+                    Subject = c.Subject,
+                    Description = c.Description,
+                    CreatedAt = c.CreatedAt,
+                    ResponseText = c.ResponseText,
+                    ResolvedAt = c.ResolvedAt,
+                    UserId = c.UserId,
+                    UserName = c.User != null ? c.User.Name : "（使用者不存在）",
+                    ComplaintTypeName = c.ComplaintType != null ? c.ComplaintType.TypeName : "（類型不存在）",
+                    ComplaintStatusId = c.ComplaintStatusId,
+                    ComplaintStatusName = c.ComplaintStatus != null ? c.ComplaintStatus.StatusName : "（狀態不存在）",
+                    AdminId = c.AdminId,
+                    AdminName = c.Admin != null ? c.Admin.Name : "N/A"
+                })
+                .ToListAsync();
+
+            return Ok(complaints);
+        }
+
+        // ====================================================================
+        // Endpoint 5: 【管理者專用】回覆一則申訴
+        // 這會自動將狀態更新為「已回覆」
+        // POST: /api/complaints/{id}/reply
+        // ====================================================================
+        [HttpPost("{id}/reply")]
+        [Authorize]
+        public async Task<IActionResult> ReplyToComplaint(int id, [FromBody] ComplaintReplyDto replyDto)
+        {
+            var complaint = await _context.Complaints.FindAsync(id);
+            if (complaint == null)
+            {
+                return NotFound("找不到指定的申訴案件。");
+            }
+
+            complaint.ResponseText = replyDto.ResponseText;
+            complaint.AdminId = replyDto.AdminId;
+            complaint.ComplaintStatusId = 1; // 自動更新狀態為 1 (已回覆)
+            complaint.ResolvedAt = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        // ====================================================================
+        // Endpoint 6: 【管理者專用】手動更新申訴狀態
+        // 用於將案件手動改為「已結案」等狀態
+        // PUT: /api/complaints/{id}/status
+        // ====================================================================
+        [HttpPut("{id}/status")]
+        [Authorize]
+        public async Task<IActionResult> UpdateComplaintStatus(int id, [FromBody] UpdateComplaintStatusDto statusDto)
+        {
+            var complaint = await _context.Complaints.FindAsync(id);
+            if (complaint == null)
+            {
+                return NotFound("找不到指定的申訴案件。");
+            }
+
+            complaint.ComplaintStatusId = statusDto.NewStatusId;
+            complaint.AdminId = statusDto.AdminId; // 記錄是哪個管理者操作的
+                                                   // 如果是結案，也更新處理時間
+            if (statusDto.NewStatusId == 2) // 假設 2 = 已結案
+            {
+                complaint.ResolvedAt = DateTime.Now;
+            }
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿// 檔案: /rrDOTs/ComplaintDto.cs
+﻿// 檔案: /rrDOTs/ComplaintDto.cs (用於顯示管理者後台的申訴列表)
 namespace api_backend.rrDOTs
 {
     public class ComplaintDto
