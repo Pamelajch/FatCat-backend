@@ -38,8 +38,10 @@ namespace api_backend.Services
         public async Task<AddressResponseDTO> CreateAddressAsync(AddressRequestDTO request, int userId)
         {
             // 驗證超商相關欄位
-            if (request.AddressType == 3) // 超商
+            if (request.AddressType == 1) // 超商取貨地址
             {
+                if (!request.StoreType.HasValue)
+                    throw new ArgumentException("超商類型為必填欄位");
                 if (string.IsNullOrEmpty(request.StoreName))
                     throw new ArgumentException("超商名稱為必填欄位");
                 if (string.IsNullOrEmpty(request.StoreBranch))
@@ -89,8 +91,10 @@ namespace api_backend.Services
                 throw new ArgumentException("地址不存在或無權限存取");
 
             // 驗證超商相關欄位
-            if (request.AddressType == 3) // 超商
+            if (request.AddressType == 1) // 超商取貨地址
             {
+                if (!request.StoreType.HasValue)
+                    throw new ArgumentException("超商類型為必填欄位");
                 if (string.IsNullOrEmpty(request.StoreName))
                     throw new ArgumentException("超商名稱為必填欄位");
                 if (string.IsNullOrEmpty(request.StoreBranch))
@@ -171,14 +175,22 @@ namespace api_backend.Services
         {
             var addressTypeText = address.AddressType switch
             {
-                1 => "住家",
-                2 => "公司",
-                3 => "超商",
+                0 => "一般宅配地址",
+                1 => "超商取貨地址",
                 _ => "未知"
             };
 
-            var fullAddress = address.AddressType == 3
-                ? $"{address.City}{address.District}{address.StoreName}{address.StoreBranch}"
+            var storeTypeText = address.StoreType switch
+            {
+                0 => "7-Eleven",
+                1 => "FamilyMart",
+                2 => "OK",
+                3 => "Hi-Life",
+                _ => ""
+            };
+
+            var fullAddress = address.AddressType == 1
+                ? $"{address.City}{address.District}{storeTypeText}{address.StoreName}{address.StoreBranch}"
                 : $"{address.City}{address.District}{address.AddressDetail}";
 
             return new AddressResponseDTO

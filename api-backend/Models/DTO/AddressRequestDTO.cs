@@ -13,10 +13,11 @@ namespace api_backend.Models.DTO
         public string PhoneNumber { get; set; }
 
         [Required(ErrorMessage = "地址類型為必填欄位")]
-        [Range(1, 3, ErrorMessage = "地址類型必須為1(住家)、2(公司)或3(超商)")]
+        [Range(0, 1, ErrorMessage = "地址類型必須為0(一般宅配地址)或1(超商取貨地址)")]
         public int AddressType { get; set; }
 
-        // 超商相關欄位（當 AddressType = 3 時必填）
+        // 超商相關欄位（當 AddressType = 1 時必填）
+        [Range(0, 3, ErrorMessage = "超商類型必須為0(7-Eleven)、1(FamilyMart)、2(OK)、3(Hi-Life)")]
         public int? StoreType { get; set; }
         public string? StoreName { get; set; }
         public string? StoreBranch { get; set; }
@@ -40,8 +41,17 @@ namespace api_backend.Models.DTO
             var results = new List<ValidationResult>();
 
             // 當地址類型為超商時，驗證超商相關欄位
-            if (AddressType == 3)
+            if (AddressType == 1)
             {
+                if (!StoreType.HasValue)
+                {
+                    results.Add(new ValidationResult("超商類型為必填欄位", new[] { nameof(StoreType) }));
+                }
+                else if (StoreType.Value < 0 || StoreType.Value > 3)
+                {
+                    results.Add(new ValidationResult("超商類型必須為0(7-Eleven)、1(FamilyMart)、2(OK)、3(Hi-Life)", new[] { nameof(StoreType) }));
+                }
+
                 if (string.IsNullOrEmpty(StoreName))
                 {
                     results.Add(new ValidationResult("超商名稱為必填欄位", new[] { nameof(StoreName) }));
