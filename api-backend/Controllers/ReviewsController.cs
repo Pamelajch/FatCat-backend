@@ -23,9 +23,71 @@ namespace api_backend.Controllers
             _context = context;
         }
 
-        // GET: api/products/5/reviews
+        // ====================================================================
+        // 功能 A：取得某個商品的「所有公開評論」 
+        // 這個 API 是公開的，任何人都可以存取。
+        // ====================================================================
+        [HttpGet("public/products/{productId}/reviews")]
+        public async Task<ActionResult<IEnumerable<ReviewDto>>> GetPublicReviewsForProduct(int productId)
+        {
+            // --- 嘗試獲取當前訪客的 UserId (如果他有登入的話) ---
+            // 有登入，就顯示他是否對某則評論按過讚。
+            int? currentUserId = null;
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out var parsedUserId))
+            {
+                currentUserId = parsedUserId; // 如果有登入且 Token 有效，就賦值
+            }
+
+            // --- 區塊 2：從資料庫查詢評論 ---
+            var reviewDtos = await _context.Reviews
+                // 只撈取屬於這個商品(productId)且狀態為公開(Status == true)的評論
+                .Where(r => r.ProductsId == productId && r.Status == true)
+                .Include(r => r.User)
+                .Include(r => r.Admin)
+                .Include(r => r.ReviewAttachments)
+                .Include(r => r.ReviewHelpfulnesses)
+                .OrderByDescending(r => r.CreatedAt)
+                // --- 區塊 3：將查詢結果轉換成前端需要的 DTO 格式 ---
+                .Select(r => new ReviewDto
+                {
+                    ReviewId = r.ReviewId,
+                    ProductId = r.ProductsId,
+                    ProductName = r.Product.Name,
+                    UserId = r.UserId,
+                    UserName = r.User.Name,
+                    Rating = r.Rating,
+                    Comment = r.Comment,
+                    CreatedAt = r.CreatedAt,
+                    Status = r.Status,
+                    Response = r.Response,
+                    AdminName = r.Admin != null ? r.Admin.Name : null,
+                    RespondedAt = r.RespondedAt,
+                    HelpfulnessCount = r.ReviewHelpfulnesses.Count(h => h.VoteType == true),
+                    // 【關鍵邏輯】只有在 currentUserId 有值 (已登入) 的情況下才去計算
+                    CurrentUserVote = currentUserId.HasValue
+                        ? r.ReviewHelpfulnesses
+                            .Where(h => h.UserId == currentUserId.Value)
+                            .Select(h => (bool?)h.VoteType)
+                            .FirstOrDefault()
+                        : null, // 未登入則直接給 null
+                    Attachments = r.ReviewAttachments.Select(a => new ReviewAttachmentDto
+                    {
+                        FilePath = a.FilePath,
+                        FileName = a.FileName
+                    }).ToList()
+                })
+                .ToListAsync();
+
+            return Ok(reviewDtos);
+        }
+
+        // GET: api/products/5/reviews 
+        // ====================================================================
+        // 功能 B：取得我的評論紀錄
+        // ====================================================================
         [HttpGet("products/{productId}/reviews")]
-        // [Authorize] //先不強制要求登入，讓所有人都能看評論
+        [Authorize] //限定燈前登入者
         public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviewsForProduct(int productId)
         {
             //  嘗試獲取 UserId
