@@ -86,25 +86,23 @@ namespace api_backend.Controllers
         // ====================================================================
         // 功能 B：取得我的評論紀錄
         // ====================================================================
-        [HttpGet("products/{productId}/reviews")]
-        [Authorize] //限定燈前登入者
-        public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviewsForProduct(int productId)
+        [HttpGet("reviews")] // <--- 這個路徑完全匹配前端的呼叫 /api/reviews
+        [Authorize]         // <--- 確保只有登入的使用者可以呼叫
+        public async Task<ActionResult<IEnumerable<ReviewDto>>> GetMyReviews()
         {
-            //  嘗試獲取 UserId
-            int? currentUserId = null; // 預設為 null (未登入)
+            // 1. 安全地獲取使用者 ID
             var userIdStr = User.FindFirst("UserId")?.Value;
-            if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out var parsedUserId))
+            if (!int.TryParse(userIdStr, out var currentUserId))
             {
-                currentUserId = parsedUserId; // 如果有登入且 Token 有效，就賦值
+                return Unauthorized("無法識別使用者身分。");
             }
 
-            var reviewDtos = await _context.Reviews
-                .Where(r => r.ProductsId == productId && r.Status == true)
-                .Include(r => r.User)
-                .Include(r => r.Admin) // 避免 Admin 為 null 時出錯
-                .Include(r => r.Product)
+            // 2. 根據 UserId 查詢該使用者的所有評論
+            var myReviews = await _context.Reviews
+                .Where(r => r.UserId == currentUserId)
+                .Include(r => r.Product) // 我們需要商品的名稱
                 .Include(r => r.ReviewAttachments)
-                .Include(r => r.ReviewHelpfulnesses)
+                .Include(r => r.Admin) // 也載入管理員回覆
                 .OrderByDescending(r => r.CreatedAt)
                 .Select(r => new ReviewDto
                 {
@@ -118,24 +116,18 @@ namespace api_backend.Controllers
                     CreatedAt = r.CreatedAt,
                     Status = r.Status,
                     Response = r.Response,
-                    AdminName = r.Admin != null ? r.Admin.Name : null, //  加上 null 檢查
+                    AdminName = r.Admin != null ? r.Admin.Name : null,
                     RespondedAt = r.RespondedAt,
-                    HelpfulnessCount = r.ReviewHelpfulnesses.Count(h => h.VoteType == true),
-                    CurrentUserVote = currentUserId.HasValue // 只有在 currentUserId 有值 (已登入) 的情況下才去計算
-                        ? r.ReviewHelpfulnesses
-                             .Where(h => h.UserId == currentUserId.Value)
-                             .Select(h => (bool?)h.VoteType)
-                             .FirstOrDefault()
-                        : null, // 未登入則直接給 null
                     Attachments = r.ReviewAttachments.Select(a => new ReviewAttachmentDto
                     {
                         FilePath = a.FilePath,
                         FileName = a.FileName
                     }).ToList()
+                    // 這裡不需要計算 Helpfulness，因為是使用者看自己的評論
                 })
                 .ToListAsync();
 
-            return Ok(reviewDtos);
+            return Ok(myReviews);
         }
 
         // POST: api/products/5/reviews (使用者新增一則評論)
@@ -333,7 +325,7 @@ namespace api_backend.Controllers
                     ReviewId = reviewId,
                     UserId = currentUserId,
                     VoteType = helpfulnessDto.IsHelpful,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.Now
                 };
                 _context.ReviewHelpfulnesses.Add(newVote);
             }
