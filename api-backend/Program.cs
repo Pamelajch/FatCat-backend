@@ -89,6 +89,9 @@ builder.Services.AddScoped<JwtService>();
 //註冊第三方登入服務
 builder.Services.AddScoped<IExternalLoginService, ExternalLoginService>();
 
+//註冊地址管理服務
+builder.Services.AddScoped<IAddressService, AddressService>();
+
 
 
 builder.Services.AddControllers();
