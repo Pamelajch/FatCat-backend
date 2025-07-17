@@ -9,6 +9,8 @@ using api_backend.Models;
 
 namespace api_backend.Controllers
 {
+    //其實沒有用到的controller///////////////////////////////////////////////////////////////////////////////
+
     [Route("api/[controller]")]
     [ApiController]
     public class AdminsController : ControllerBase

@@ -69,8 +69,7 @@ namespace api_backend.Controllers
                     Status = u.Status,
                     Registerdate = u.Registerdate,
                     LastLogin = u.LastLogin,
-                    IsThirdparty = u.IsThirdparty,
-                    PicPath = u.PicPath
+                    IsThirdparty = u.IsThirdparty
                 })
                 .ToListAsync();
 
@@ -94,8 +93,7 @@ namespace api_backend.Controllers
                     Status = u.Status,
                     Registerdate = u.Registerdate,
                     LastLogin = u.LastLogin,
-                    IsThirdparty = u.IsThirdparty,
-                    PicPath = u.PicPath
+                    IsThirdparty = u.IsThirdparty
                 })
                 .FirstOrDefaultAsync();
 
@@ -111,24 +109,31 @@ namespace api_backend.Controllers
         [HttpPost]
         public async Task<ActionResult<AdminMemberDto>> CreateMember([FromBody] CreateMemberDto createDto)
         {
+            // 手動驗證 DTO
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
             // 檢查 Email 是否已存在
             if (await _context.Users.AnyAsync(u => u.Email == createDto.Email))
             {
                 return BadRequest(new { message = "此 Email 已被註冊" });
             }
 
+            // 創建用戶實體
             var user = new User
             {
                 Name = createDto.Name,
                 Email = createDto.Email,
-                Phone = createDto.Phone,
-                Gender = createDto.Gender,
-                Birthdate = createDto.Birthdate,
-                Password = createDto.Password, // 注意：實際應用中應該加密
+                Password = "123", // 預設密碼
+                Phone = createDto.Phone ?? "",
+                PicPath = "", // 預設空字串
                 Status = 1, // 正常狀態
                 Registerdate = DateTime.UtcNow,
                 IsThirdparty = false,
-                PicPath = createDto.PicPath
+                Gender = createDto.Gender,
+                Birthdate = createDto.Birthdate
             };
 
             _context.Users.Add(user);
@@ -145,8 +150,7 @@ namespace api_backend.Controllers
                 Status = user.Status,
                 Registerdate = user.Registerdate,
                 LastLogin = user.LastLogin,
-                IsThirdparty = user.IsThirdparty,
-                PicPath = user.PicPath
+                IsThirdparty = user.IsThirdparty
             };
 
             return CreatedAtAction(nameof(GetMember), new { id = user.UserId }, result);
@@ -171,17 +175,11 @@ namespace api_backend.Controllers
             // 更新用戶資料
             user.Name = updateDto.Name;
             user.Email = updateDto.Email;
-            user.Phone = updateDto.Phone;
+            user.Phone = updateDto.Phone ?? "";
             user.Gender = updateDto.Gender;
             user.Birthdate = updateDto.Birthdate;
             user.Status = updateDto.Status;
-            user.PicPath = updateDto.PicPath;
-
-            // 如果提供了新密碼，則更新密碼
-            if (!string.IsNullOrEmpty(updateDto.Password))
-            {
-                user.Password = updateDto.Password; // 注意：實際應用中應該加密
-            }
+            // 注意：不更新 Password 和 PicPath，保持原有值
 
             await _context.SaveChangesAsync();
 
