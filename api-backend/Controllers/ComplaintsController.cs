@@ -168,7 +168,7 @@ namespace api_backend.Controllers
                     AdminId = c.AdminId,
                     AdminName = c.Admin != null ? c.Admin.Name : "N/A"
                 })
-                .ToListAsync();
+                .ToListAsync();//~
 
             return Ok(complaints);
         }
