@@ -161,7 +161,7 @@ namespace api_backend.Controllers
 
             if (!isValidPurchase)
             {
-                return BadRequest("您只能對已購買的商品發表評論。");
+                return BadRequest("您只能對已購買的商品發表評論。");  
             }
 
             // ====================================================================
