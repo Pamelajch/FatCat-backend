@@ -131,6 +131,7 @@ namespace api_backend.Controllers
                 p.Stock,
                 p.Status,
                 StatusText = p.Status == 1 ? "上架中" : "已下架",
+                CategoryId = p.CategoryId,
                 CategoryName = p.Category.Name,
                 SortName = p.Sort.Name,
                 ImageUrl = p.ProductImages.FirstOrDefault(i => i.IsMain == 1).ImageUrl
