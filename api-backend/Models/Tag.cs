@@ -10,4 +10,6 @@ public partial class Tag
     public int TagsId { get; set; }
 
     public string Name { get; set; }
+        public virtual ICollection<ProductTag> ProductTags { get; set; } = new List<ProductTag>(); // 分析報表要用的~ by rr
+
 }

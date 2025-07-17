@@ -10,6 +10,8 @@ public partial class ProductTag
     public int ProductTagsId { get; set; }
 
     public int ProductId { get; set; }
-
     public int TagId { get; set; }
+    // ▼▼▼ 導航屬性 ▼▼▼
+    public virtual Product Product { get; set; }
+    public virtual Tag Tag { get; set; }
 }
