@@ -1,10 +1,16 @@
-﻿// ReviewCreateDto.cs   (用於使用者新增評論)
+﻿// 檔案: /rrDOTs/ReviewCreateDto.cs
+using Microsoft.AspNetCore.Http;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace api_backend.rrDOTs
 {
     public class ReviewCreateDto
     {
+        // 我們需要這個 OrderId 來做權限驗證
+        [Required]
+        public int OrderId { get; set; }
+
         [Required]
         [Range(1, 5)]
         public int Rating { get; set; }
@@ -12,7 +18,6 @@ namespace api_backend.rrDOTs
         [MaxLength(2000)]
         public string? Comment { get; set; }
 
-        // 讓前端可以透過 form-data 的形式上傳一或多個檔
         public List<IFormFile>? Files { get; set; }
     }
 }

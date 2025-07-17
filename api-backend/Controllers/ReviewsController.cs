@@ -23,26 +23,86 @@ namespace api_backend.Controllers
             _context = context;
         }
 
-        // GET: api/products/5/reviews
-        [HttpGet("products/{productId}/reviews")]
-        // [Authorize] //先不強制要求登入，讓所有人都能看評論
-        public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviewsForProduct(int productId)
+        // ====================================================================
+        // 功能 A：取得某個商品的「所有公開評論」 
+        // 這個 API 是公開的，任何人都可以存取。
+        // ====================================================================
+        [HttpGet("public/products/{productId}/reviews")]
+        public async Task<ActionResult<IEnumerable<ReviewDto>>> GetPublicReviewsForProduct(int productId)
         {
-            //  嘗試獲取 UserId
-            int? currentUserId = null; // 預設為 null (未登入)
+            // --- 嘗試獲取當前訪客的 UserId (如果他有登入的話) ---
+            // 有登入，就顯示他是否對某則評論按過讚。
+            int? currentUserId = null;
             var userIdStr = User.FindFirst("UserId")?.Value;
             if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out var parsedUserId))
             {
                 currentUserId = parsedUserId; // 如果有登入且 Token 有效，就賦值
             }
 
+            // --- 區塊 2：從資料庫查詢評論 ---
             var reviewDtos = await _context.Reviews
+                // 只撈取屬於這個商品(productId)且狀態為公開(Status == true)的評論
                 .Where(r => r.ProductsId == productId && r.Status == true)
                 .Include(r => r.User)
-                .Include(r => r.Admin) // 避免 Admin 為 null 時出錯
-                .Include(r => r.Product)
+                .Include(r => r.Admin)
                 .Include(r => r.ReviewAttachments)
                 .Include(r => r.ReviewHelpfulnesses)
+                .OrderByDescending(r => r.CreatedAt)
+                // --- 區塊 3：將查詢結果轉換成前端需要的 DTO 格式 ---
+                .Select(r => new ReviewDto
+                {
+                    ReviewId = r.ReviewId,
+                    ProductId = r.ProductsId,
+                    ProductName = r.Product.Name,
+                    UserId = r.UserId,
+                    UserName = r.User.Name,
+                    Rating = r.Rating,
+                    Comment = r.Comment,
+                    CreatedAt = r.CreatedAt,
+                    Status = r.Status,
+                    Response = r.Response,
+                    AdminName = r.Admin != null ? r.Admin.Name : null,
+                    RespondedAt = r.RespondedAt,
+                    HelpfulnessCount = r.ReviewHelpfulnesses.Count(h => h.VoteType == true),
+                    // 【關鍵邏輯】只有在 currentUserId 有值 (已登入) 的情況下才去計算
+                    CurrentUserVote = currentUserId.HasValue
+                        ? r.ReviewHelpfulnesses
+                            .Where(h => h.UserId == currentUserId.Value)
+                            .Select(h => (bool?)h.VoteType)
+                            .FirstOrDefault()
+                        : null, // 未登入則直接給 null
+                    Attachments = r.ReviewAttachments.Select(a => new ReviewAttachmentDto
+                    {
+                        FilePath = a.FilePath,
+                        FileName = a.FileName
+                    }).ToList()
+                })
+                .ToListAsync();
+
+            return Ok(reviewDtos);
+        }
+
+        // GET: api/products/5/reviews 
+        // ====================================================================
+        // 功能 B：取得我的評論紀錄
+        // ====================================================================
+        [HttpGet("reviews")] // <--- 這個路徑完全匹配前端的呼叫 /api/reviews
+        [Authorize]         // <--- 確保只有登入的使用者可以呼叫
+        public async Task<ActionResult<IEnumerable<ReviewDto>>> GetMyReviews()
+        {
+            // 1. 安全地獲取使用者 ID
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無法識別使用者身分。");
+            }
+
+            // 2. 根據 UserId 查詢該使用者的所有評論
+            var myReviews = await _context.Reviews
+                .Where(r => r.UserId == currentUserId)
+                .Include(r => r.Product) // 我們需要商品的名稱
+                .Include(r => r.ReviewAttachments)
+                .Include(r => r.Admin) // 也載入管理員回覆
                 .OrderByDescending(r => r.CreatedAt)
                 .Select(r => new ReviewDto
                 {
@@ -56,65 +116,93 @@ namespace api_backend.Controllers
                     CreatedAt = r.CreatedAt,
                     Status = r.Status,
                     Response = r.Response,
-                    AdminName = r.Admin != null ? r.Admin.Name : null, // 👈 加上 null 檢查
+                    AdminName = r.Admin != null ? r.Admin.Name : null,
                     RespondedAt = r.RespondedAt,
-                    HelpfulnessCount = r.ReviewHelpfulnesses.Count(h => h.VoteType == true),
-                    CurrentUserVote = currentUserId.HasValue // 只有在 currentUserId 有值 (已登入) 的情況下才去計算
-                        ? r.ReviewHelpfulnesses
-                             .Where(h => h.UserId == currentUserId.Value)
-                             .Select(h => (bool?)h.VoteType)
-                             .FirstOrDefault()
-                        : null, // 未登入則直接給 null
                     Attachments = r.ReviewAttachments.Select(a => new ReviewAttachmentDto
                     {
                         FilePath = a.FilePath,
                         FileName = a.FileName
                     }).ToList()
+                    // 這裡不需要計算 Helpfulness，因為是使用者看自己的評論
                 })
                 .ToListAsync();
 
-            return Ok(reviewDtos);
+            return Ok(myReviews);
         }
 
         // POST: api/products/5/reviews (使用者新增一則評論)
+        // 檔案: /Controllers/ReviewsController.cs
         [HttpPost("products/{productId}/reviews")]
         [Authorize]
-        public async Task<ActionResult<ReviewDto>> PostReview(int productId, [FromForm] ReviewCreateDto createDto)
+        public async Task<IActionResult> PostReview(int productId, [FromForm] ReviewCreateDto createDto)
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
+            // ====================================================================
+            // 區塊 1：基本模型驗證
+            // ====================================================================
+            if (!ModelState.IsValid) return BadRequest(ModelState);
 
+            // ====================================================================
+            // 區塊 2：使用者身分驗證
+            // ====================================================================
             var userIdStr = User.FindFirst("UserId")?.Value;
-            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
+            if (!int.TryParse(userIdStr, out var currentUserId))
             {
-                return Unauthorized("無效的 Token 或找不到使用者 ID。");
+                return Unauthorized("無效的使用者身分，請重新登入。");
             }
 
-            // 建立主要的 Review 物件
+            // ====================================================================
+            // 區塊 3：業務邏輯 - 購買權限驗證 
+            // ====================================================================
+            var isValidPurchase = await _context.OrderDetails
+                .AnyAsync(od =>
+                    od.OrderId == createDto.OrderId &&      // 訂單ID相符
+                    od.Order.UserId == currentUserId &&   // 該訂單屬於當前使用者
+                    od.Item.ProductsId == productId);     // 透過 Item 導覽到 ShoppingCartItem，再找到原始的 ProductsId
+
+            if (!isValidPurchase)
+            {
+                return BadRequest("您只能對已購買的商品發表評論。");
+            }
+
+            // ====================================================================
+            // 區塊 4：業務邏輯 - 防止重複評論
+            // ====================================================================
+            var hasAlreadyReviewed = await _context.Reviews
+                .AnyAsync(r => r.UserId == currentUserId && r.ProductsId == productId);
+
+            if (hasAlreadyReviewed)
+            {
+                return Conflict("您已經對此商品發表過評論。");
+            }
+
+            // ====================================================================
+            // 區塊 5：建立主要的 Review 物件並存入資料庫
+            // ====================================================================
             var review = new Review
             {
                 Rating = createDto.Rating,
                 Comment = createDto.Comment,
                 UserId = currentUserId,
                 ProductsId = productId,
-                CreatedAt = DateTime.UtcNow,
-                Status = true, // 新評論預設為公開
+                CreatedAt = DateTime.Now,
+                Status = true,
             };
             _context.Reviews.Add(review);
-            await _context.SaveChangesAsync(); // 第一次儲存，目的是為了取得 review.ReviewId
+            await _context.SaveChangesAsync();
 
-            // 處理檔案上傳 (如果使用者有提供檔案)
+            // ====================================================================
+            // 區塊 6：處理檔案上傳邏輯
+            // ====================================================================
             if (createDto.Files != null && createDto.Files.Count > 0)
             {
+                var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "reviews");
+                Directory.CreateDirectory(uploadsFolder);
+
                 foreach (var file in createDto.Files)
                 {
                     if (file.Length > 0)
                     {
                         var uniqueFileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName);
-                        var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "reviews");
-                        Directory.CreateDirectory(uploadsFolder);
                         var filePath = Path.Combine(uploadsFolder, uniqueFileName);
 
                         using (var fileStream = new FileStream(filePath, FileMode.Create))
@@ -124,52 +212,28 @@ namespace api_backend.Controllers
 
                         var attachment = new ReviewAttachment
                         {
-                            ReviewId = review.ReviewId, // 關聯到剛剛建立的 Review
+                            ReviewId = review.ReviewId,
                             FilePath = Path.Combine("/uploads/reviews", uniqueFileName).Replace('\\', '/'),
                             FileName = file.FileName,
                             FileType = file.ContentType,
-                            UploadedAt = DateTime.UtcNow
+                            UploadedAt = DateTime.Now
                         };
                         _context.ReviewAttachments.Add(attachment);
                     }
                 }
-                await _context.SaveChangesAsync(); // 第二次儲存，寫入所有附件的紀錄
+                await _context.SaveChangesAsync();
             }
 
-            // 為了回傳完整的 DTO，重新查詢一次以包含所有關聯資料
-            var newReviewWithDetails = await _context.Reviews
-                .Include(r => r.User)
-                .Include(r => r.Product)
-                .Include(r => r.ReviewAttachments)
-                .AsNoTracking() // 因為只是為了讀取，不需要追蹤變化，效能較好
-                .FirstOrDefaultAsync(r => r.ReviewId == review.ReviewId);
-
-            // 將最終結果轉換成 DTO
-            var reviewDto = new ReviewDto
-            {
-                ReviewId = newReviewWithDetails.ReviewId,
-                ProductId = newReviewWithDetails.ProductsId,
-                ProductName = newReviewWithDetails.Product.Name,
-                UserId = newReviewWithDetails.UserId,
-                UserName = newReviewWithDetails.User.Name,
-                Rating = newReviewWithDetails.Rating,
-                Comment = newReviewWithDetails.Comment,
-                CreatedAt = newReviewWithDetails.CreatedAt,
-                Status = newReviewWithDetails.Status,
-                Attachments = newReviewWithDetails.ReviewAttachments.Select(a => new ReviewAttachmentDto
-                {
-                    FilePath = a.FilePath,
-                    FileName = a.FileName
-                }).ToList()
-            };
-
-            // 回傳 201 Created，並附上新資源的資料與位置
-            return CreatedAtAction(nameof(GetReviewsForProduct), new { productId = review.ProductsId }, reviewDto);
+            // ====================================================================
+            // 區塊 7：回傳成功訊息
+            // ====================================================================
+            return Ok(new { message = "感謝您的評論！" });
         }
-    
 
-        // --- 👇👇👇【檢舉嚕】👇👇👇 ---
 
+
+
+        // --- 【檢舉】 ---
         // GET: api/reviews/report-reasons (取得所有可用的檢舉原因)
         [HttpGet("/api/reviews/report-reasons")]
         public async Task<ActionResult<IEnumerable<ReportReasonDto>>> GetReportReasons()
@@ -186,42 +250,46 @@ namespace api_backend.Controllers
             return Ok(reasons);
         }
 
+        
         // POST: api/reviews/5/report (使用者檢舉一則評論)
         [HttpPost("reviews/{reviewId}/report")]
-        [Authorize]
-        public async Task<IActionResult> ReportReview(int reviewId, [FromBody] ReviewReportCreateDto reportDto)
+        [Authorize] // 強烈建議保持驗證，確保只有登入者能檢舉
+        public async Task<IActionResult> ReportReview(int reviewId, [FromBody] ReportSubmissionDto reportDto)
         {
+            // 1. 安全地獲取當前登入的使用者 ID
             var userIdStr = User.FindFirst("UserId")?.Value;
             if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var currentUserId))
             {
                 return Unauthorized("無效的 Token 或找不到使用者 ID。");
             }
 
-            // 檢查評論是否存在
-            var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId);
+            // 2. 檢查被檢舉的評論是否存在
+            var reviewExists = await _context.Reviews.AnyAsync(r => r.ReviewId == reviewId && r.Status == true);
             if (!reviewExists)
             {
                 return NotFound("找不到要檢舉的評論。");
             }
 
-            // 建立新的檢舉報告
+            // 3. 建立新的檢舉報告
             var newReport = new ReviewReport
             {
                 ReviewId = reviewId,
-                UserId = currentUserId,
+                UserId = currentUserId, // 永遠使用從 Token 解析出來的 ID，最安全
                 ReasonTypeId = reportDto.ReasonTypeId,
                 ReasonComment = reportDto.ReasonComment,
-                CreatedAt = DateTime.UtcNow,
-                ReportStatusId = 0 // 預設為「待處理」，假設 0 是待處理
+                CreatedAt = DateTime.Now, // 使用你決定的伺服器本地時間
+                ReportStatusId = 0,       // 預設為「待處理」
             };
 
+            // 4. 新增到資料庫並儲存
             _context.ReviewReports.Add(newReport);
             await _context.SaveChangesAsync();
 
+            // 5. 回傳成功訊息給前端
             return Ok(new { message = "感謝您的檢舉，我們將會盡快處理。" });
         }
 
-        // --- 👇👇👇【有用 沒用嚕】👇👇👇 
+        // --- 【讚/倒讚】 
         // POST: api/reviews/5/helpfulness---路由改成以 / 開頭的絕對路徑，避免與 Controller 的路由衝突
         [HttpPost("reviews/{reviewId}/helpfulness")]
         [Authorize]
@@ -244,7 +312,7 @@ namespace api_backend.Controllers
 
             if (existingVote != null)
             {
-                // 【優化】只有在投票狀態改變時才更新，避免不必要的資料庫寫入
+                // 【只有在投票狀態改變時才更新，避免不必要的資料庫寫入】
                 if (existingVote.VoteType != helpfulnessDto.IsHelpful)
                 {
                     existingVote.VoteType = helpfulnessDto.IsHelpful;
@@ -257,14 +325,13 @@ namespace api_backend.Controllers
                     ReviewId = reviewId,
                     UserId = currentUserId,
                     VoteType = helpfulnessDto.IsHelpful,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.Now
                 };
                 _context.ReviewHelpfulnesses.Add(newVote);
             }
 
             await _context.SaveChangesAsync();
-
-            // --- 👇👇👇【核心修改】👇👇👇 ---
+      
             // 在儲存變更後，重新計算一次這則評論最新的「讚」總數
             var newHelpfulnessCount = await _context.ReviewHelpfulnesses
                 .CountAsync(h => h.ReviewId == reviewId && h.VoteType == true);

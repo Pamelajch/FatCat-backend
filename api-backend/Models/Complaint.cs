@@ -28,4 +28,15 @@ public partial class Complaint
     public string ResponseText { get; set; }
 
     public DateTime? ResolvedAt { get; set; }
+
+    //                  【導覽屬性】 
+    // 這些屬性讓 EF Core 可以透過 .Include() 載入關聯的資料
+
+    public virtual User User { get; set; }
+    public virtual Order Order { get; set; } 
+    public virtual ComplaintType ComplaintType { get; set; }
+    public virtual ComplaintStatus ComplaintStatus { get; set; }
+    public virtual Admin Admin { get; set; }
+    public virtual ICollection<ComplaintAttachment> ComplaintAttachments { get; set; } = new List<ComplaintAttachment>();
+
 }
