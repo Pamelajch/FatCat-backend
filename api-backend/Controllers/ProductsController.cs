@@ -140,6 +140,31 @@ namespace api_backend.Controllers
             return Ok(result);
         }
 
+        // GET: api/Products/special 給特殊款泡麵的api
+        [HttpGet("special")]
+        public IActionResult GetSpecialNoodles()
+        {
+            var products = _context.Products
+                .Where(p => p.CategoryId == 9)
+                .Select(p => new
+                {
+                    p.ProductsId,
+                    p.Name,
+                    p.Description,
+                    p.Price,
+                    p.CategoryId,
+                    CategoryName = p.Category.Name,
+                    SortName = p.Sort.Name,
+                    ImageUrl = p.ProductImages
+                                .Where(i => i.IsMain == 1)
+                                .Select(i => i.ImageUrl)
+                                .FirstOrDefault()
+                })
+                .ToList();
+
+            return Ok(products);
+        }
+
         // POST: api/Products
         [HttpPost]
         public async Task<ActionResult<Product>> PostProduct(Product product)
