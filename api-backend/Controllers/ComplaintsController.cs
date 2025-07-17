@@ -145,32 +145,65 @@ namespace api_backend.Controllers
         [Authorize] // 假設只有管理者能存取
         public async Task<ActionResult<IEnumerable<AdminComplaintDto>>> GetComplaintsForAdmin()
         {
-            var complaints = await _context.Complaints
-                .Include(c => c.User)
-                .Include(c => c.ComplaintType)
-                .Include(c => c.ComplaintStatus)
-                .Include(c => c.Admin)
-                .OrderByDescending(c => c.CreatedAt)
-                .Select(c => new AdminComplaintDto
-                {
-                    ComplaintId = c.ComplaintId,
-                    OrderId = c.OrderId,
-                    Subject = c.Subject,
-                    Description = c.Description,
-                    CreatedAt = c.CreatedAt,
-                    ResponseText = c.ResponseText,
-                    ResolvedAt = c.ResolvedAt,
-                    UserId = c.UserId,
-                    UserName = c.User != null ? c.User.Name : "（使用者不存在）",
-                    ComplaintTypeName = c.ComplaintType != null ? c.ComplaintType.TypeName : "（類型不存在）",
-                    ComplaintStatusId = c.ComplaintStatusId,
-                    ComplaintStatusName = c.ComplaintStatus != null ? c.ComplaintStatus.StatusName : "（狀態不存在）",
-                    AdminId = c.AdminId,
-                    AdminName = c.Admin != null ? c.Admin.Name : "N/A"
-                })
-                .ToListAsync();//~
+            try
+            {
+                // 1. 建立基礎查詢，直接查詢 Complaints 主表
+                var query = _context.Complaints.AsQueryable();
 
-            return Ok(complaints);
+                // 2. 使用手動 JOIN 來確保所有資料都被撈取
+                //    DefaultIfEmpty() 的作用就是實現 LEFT JOIN，確保主表資料不會因關聯資料不存在而遺失
+                var result = await (
+                    from complaint in query
+
+                        // LEFT JOIN Users
+                    join user in _context.Users on complaint.UserId equals user.UserId into userGroup
+                    from u in userGroup.DefaultIfEmpty()
+
+                        // LEFT JOIN ComplaintTypes
+                    join type in _context.ComplaintTypes on complaint.ComplaintTypeId equals type.ComplaintTypeId into typeGroup
+                    from ct in typeGroup.DefaultIfEmpty()
+
+                        // LEFT JOIN ComplaintStatuses
+                    join status in _context.ComplaintStatuses on complaint.ComplaintStatusId equals status.ComplaintStatusId into statusGroup
+                    from cs in statusGroup.DefaultIfEmpty()
+
+                        // LEFT JOIN Admins
+                    join admin in _context.Admins on complaint.AdminId equals admin.AdminId into adminGroup
+                    from adm in adminGroup.DefaultIfEmpty()
+
+                    orderby complaint.CreatedAt descending
+
+                    // 3. 將結果投影到 DTO，並做 null 檢查，讓程式更健壯
+                    select new AdminComplaintDto
+                    {
+                        ComplaintId = complaint.ComplaintId,
+                        OrderId = complaint.OrderId,
+                        Subject = complaint.Subject,
+                        Description = complaint.Description,
+                        CreatedAt = complaint.CreatedAt,
+                        ResponseText = complaint.ResponseText,
+                        ResolvedAt = complaint.ResolvedAt,
+
+                        UserId = complaint.UserId,
+                        UserName = u != null ? u.Name : "（使用者不存在）",
+
+                        ComplaintTypeName = ct != null ? ct.TypeName : "（類型不存在）",
+
+                        ComplaintStatusId = complaint.ComplaintStatusId,
+                        ComplaintStatusName = cs != null ? cs.StatusName : "（狀態不存在）",
+
+                        AdminId = complaint.AdminId,
+                        AdminName = adm != null ? adm.Name : "N/A"
+                    }
+                ).ToListAsync();
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                // 如果發生任何預期外的錯誤，回傳詳細訊息方便除錯
+                return StatusCode(500, $"後端查詢時發生錯誤: {ex.Message}");
+            }
         }
 
         // ====================================================================
