@@ -39,5 +39,7 @@ public partial class Product
     public virtual Sort Sort { get; set; }
     public virtual ICollection<ProductImage> ProductImages { get; set; }
     public virtual ICollection<Review> Reviews { get; set; } //這是產品評論要用的~ by rr
-    public virtual ICollection<Favorite> Favorites { get; set; } //這是Favorite要用的~ by rr
+    public virtual ICollection<Favorite> Favorites { get; set; } //這是Favorite要用的~ by rr   
+    public virtual ICollection<ProductTag> ProductTags { get; set; } = new List<ProductTag>();//分析報表要用的~ by rr
+
 }
