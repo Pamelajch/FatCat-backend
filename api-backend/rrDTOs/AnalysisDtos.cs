@@ -74,14 +74,19 @@ namespace api_backend.DTOs
     // 銷售分析頁面所需的完整數據包
     public class SalesAnalysisDto
     {
-        // --- 以下為根據前端選擇的日期範圍動態計算 ---
-        public decimal SelectedRangeTotalRevenue { get; set; }
-        public List<SalesDataPoint> MonthlySales { get; set; }
-        public List<SalesDataPoint> DailySales { get; set; }
-        public List<SalesDetail> SalesDetails { get; set; }
+        // KPI 卡片 #1：固定的本月總額
+        public decimal ThisMonthTotalRevenue { get; set; }
 
-        // --- 以下為固定計算「今年度」的統計數據 ---
-        public List<SalesDataPoint> YearRevenueTrend { get; set; }
-        public List<SalesDataPoint> YearOrderCountTrend { get; set; }
+        // KPI 卡片 #2：根據日期範圍變化的總額
+        public decimal SelectedRangeTotalRevenue { get; set; }
+
+        // 智慧圖表 #3：可能是每日銷售額，也可能是每小時銷售趨勢
+        public List<SalesDataPoint> SalesTrend { get; set; }
+
+        // 用來告訴前端，SalesTrend 到底是每日還是每小時
+        public string SalesTrendInterval { get; set; } // "Daily" or "Hourly"
+
+        // 圖表 #4：區間訂單量統計
+        public List<SalesDataPoint> OrderCountTrend { get; set; }
     }
 }
