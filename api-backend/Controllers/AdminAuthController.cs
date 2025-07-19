@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace api_backend.Controllers
 {
     [Route("api/admin")]
-    [ApiController]
+    [ApiController] 
     public class AdminAuthController : ControllerBase
     {
         private readonly IAdminAuthService _adminAuthService;
