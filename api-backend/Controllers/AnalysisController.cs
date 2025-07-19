@@ -21,7 +21,7 @@ namespace api_backend.Controllers
 
         [HttpGet("member")]
         public async Task<ActionResult<MemberAnalysisDto>> GetMemberAnalysis(
-    [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+        [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
         {
             var adjustedEndDate = endDate.Date.AddDays(1).AddTicks(-1);
 
@@ -107,20 +107,6 @@ namespace api_backend.Controllers
         public async Task<ActionResult<ProductAnalysisDto>> GetProductAnalysis(
         [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
         {
-
-            // ▼▼▼ 請將這段偵錯碼暫時貼在這裡 ▼▼▼
-            var debug_OrderDetails = await _context.OrderDetails
-                .Where(od => od.Order.Orderdate >= startDate && od.Order.Orderdate <= endDate)
-                .Select(od => new {
-                    od.OrderdetailId,
-                    od.ProductName,
-                    od.Quantity, // 直接看原始的 Quantity
-                    OrderDate = od.Order.Orderdate
-                })
-                .Take(20) // 只取 20 筆來看就夠了
-                .ToListAsync();
-
-            // ▲▲▲ 偵錯碼結束 ▲▲▲
             var adjustedEndDate = endDate.Date.AddDays(1).AddTicks(-1);
 
             var query = _context.OrderDetails
@@ -137,6 +123,8 @@ namespace api_backend.Controllers
             // 類別銷售排行
             var categorySales = await query
                 .Include(od => od.Item.Category)
+                // ▼▼▼ 新增過濾條件 ▼▼▼
+                .Where(od => od.Item.Category != null && od.Item.Category.Name != null)
                 .GroupBy(od => od.Item.Category.Name)
                 .Select(g => new ProductRankingDto { Name = g.Key, TotalQuantity = g.Sum(od => od.Quantity ?? 0) })
                 .OrderByDescending(c => c.TotalQuantity)
@@ -145,23 +133,25 @@ namespace api_backend.Controllers
 
             // 標籤銷售排行
             var tagSales = await query
-            // 修正後的關聯路徑
-            .Include(od => od.Item.ProductTags) // 從商品關聯到 ProductTag
-                .ThenInclude(pt => pt.Tag)      // 再從 ProductTag 關聯到 Tag
-            .SelectMany(od => od.Item.ProductTags.Select(pt => new { // 遍歷每個商品的 ProductTags 集合
-                Quantity = od.Quantity ?? 0,
-                TagName = pt.Tag.Name // 取得 Tag 的名稱
-            }))
-            .GroupBy(t => t.TagName)
-            .Select(g => new ProductRankingDto { Name = g.Key, TotalQuantity = g.Sum(t => t.Quantity) })
-            .OrderByDescending(t => t.TotalQuantity)
-            .Take(10)
-            .ToListAsync();
+                .Include(od => od.Item.ProductTags)
+                    .ThenInclude(pt => pt.Tag)
+                .SelectMany(od => od.Item.ProductTags.Select(pt => new {
+                    Quantity = od.Quantity ?? 0,
+                    TagName = pt.Tag.Name
+                }))
+                // ▼▼▼ 新增過濾條件 ▼▼▼
+                .Where(t => t.TagName != null)
+                .GroupBy(t => t.TagName)
+                .Select(g => new ProductRankingDto { Name = g.Key, TotalQuantity = g.Sum(t => t.Quantity) })
+                .OrderByDescending(t => t.TotalQuantity)
+                .Take(10)
+                .ToListAsync();
 
-            // 【新增】商品分類(Sort)銷售排行
+            // 商品分類(Sort)銷售排行
             var sortSales = await query
                 .Include(od => od.Item.Sort)
-                .Where(od => od.Item.Sort != null)
+                // ▼▼▼ 新增過濾條件 ▼▼▼
+                .Where(od => od.Item.Sort != null && od.Item.Sort.Name != null)
                 .GroupBy(od => od.Item.Sort.Name)
                 .Select(g => new ProductRankingDto { Name = g.Key, TotalQuantity = g.Sum(od => od.Quantity ?? 0) })
                 .OrderByDescending(s => s.TotalQuantity)
@@ -172,102 +162,109 @@ namespace api_backend.Controllers
             {
                 ProductSales = productSales,
                 CategorySales = categorySales,
-                TagSales = tagSales, // 保留
-                SortSales = sortSales  // 新增
+                TagSales = tagSales,
+                SortSales = sortSales
             };
 
             return Ok(result);
         }
 
         // =================== 分析報表 - 銷售 ===================
-
         [HttpGet("sales")]
         public async Task<ActionResult<SalesAnalysisDto>> GetSalesAnalysis(
-    [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+            [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
         {
-            var adjustedEndDate = endDate.Date.AddDays(1).AddTicks(-1);
-            var currentYear = DateTime.Now.Year;
+            // --- 1. 計算固定的「本月銷售總額」(邏輯不變) ---
+            var now = DateTime.Now;
+            var startOfMonth = new DateTime(now.Year, now.Month, 1);
+            var thisMonthTotalRevenue = await _context.Orders
+                .Where(o => o.Orderdate.Date >= startOfMonth.Date && o.Orderdate.Date <= now.Date)
+                .SumAsync(o => o.PayableAmount);
 
-            // --- 1. 根據傳入日期範圍進行計算 ---
-            var filteredOrders = await _context.Orders
-                .Where(o => o.Orderdate >= startDate && o.Orderdate <= adjustedEndDate)
-                .OrderBy(o => o.Orderdate)
-                .ToListAsync();
+            // --- 2. 【核心修改】判斷日期範圍，決定要執行哪種查詢邏輯 ---
+            List<SalesDataPoint> salesTrend;
+            string salesTrendInterval;
+            List<SalesDataPoint> orderCountTrend;
+            decimal selectedRangeTotalRevenue;
 
-            var selectedRangeTotal = filteredOrders.Sum(o => o.PayableAmount); //計算總額
+            // 計算月份差異
+            int monthDifference = (endDate.Year - startDate.Year) * 12 + endDate.Month - startDate.Month;
 
-            // 月份銷售趨勢 (Line Chart)
-            var monthlySales = filteredOrders
-                .GroupBy(o => o.Orderdate.ToString("yyyy-MM"))
-                .Select(g => new SalesDataPoint
+            if (monthDifference > 2) // 如果選擇範圍大於2個月
+            {
+                salesTrendInterval = "Monthly"; // 告訴前端這是「每月」數據
+
+                // a. 查詢固定「今年度」的訂單
+                var currentYear = DateTime.Now.Year;
+                var yearOrders = await _context.Orders
+                    .Where(o => o.Orderdate.Year == currentYear)
+                    .ToListAsync();
+
+                selectedRangeTotalRevenue = yearOrders.Sum(o => o.PayableAmount); // 總額也變成今年的總額
+
+                // b. 計算今年1-12月的銷售額
+                var revenueByMonth = yearOrders.GroupBy(o => o.Orderdate.Month)
+                    .ToDictionary(g => g.Key, g => g.Sum(o => o.PayableAmount));
+                salesTrend = Enumerable.Range(1, 12).Select(month => new SalesDataPoint
                 {
-                    Label = $"{DateTime.Parse(g.Key + "-01").Month}月",
-                    Value = g.Sum(o => o.PayableAmount)
-                })
-                .ToList();
+                    Label = $"{month}月",
+                    Value = revenueByMonth.ContainsKey(month) ? revenueByMonth[month] : 0
+                }).ToList();
 
-            // 每日銷售額 (Bar Chart) & 銷售數據明細 (Table)
-            var dailySales = filteredOrders
-                .GroupBy(o => o.Orderdate.Date)
-                .Select(g => new
+                // c. 計算今年1-12月的訂單量
+                var orderCountByMonth = yearOrders.GroupBy(o => o.Orderdate.Month)
+                    .ToDictionary(g => g.Key, g => (decimal)g.Count());
+                orderCountTrend = Enumerable.Range(1, 12).Select(month => new SalesDataPoint
                 {
-                    Date = g.Key,
-                    TotalAmount = g.Sum(o => o.PayableAmount)
-                })
-                .ToList();
-
-            var dailySalesChartData = dailySales.Select(d => new SalesDataPoint
+                    Label = $"{month}月",
+                    Value = orderCountByMonth.ContainsKey(month) ? orderCountByMonth[month] : 0
+                }).ToList();
+            }
+            else // 如果選擇範圍小於等於2個月
             {
-                Label = d.Date.ToString("MM/dd"),
-                Value = d.TotalAmount
-            }).ToList();
+                var adjustedEndDate = endDate.Date.AddDays(1).AddTicks(-1);
+                var filteredOrders = await _context.Orders
+                    .Where(o => o.Orderdate >= startDate && o.Orderdate <= adjustedEndDate)
+                    .OrderBy(o => o.Orderdate)
+                    .ToListAsync();
 
-            var salesDetailsData = dailySales.Select(d => new SalesDetail
-            {
-                Date = d.Date.ToString("yyyy-MM-dd"),
-                Amount = d.TotalAmount
-            }).OrderByDescending(d => d.Date).ToList(); // 表格通常新的在前面
+                selectedRangeTotalRevenue = filteredOrders.Sum(o => o.PayableAmount);
 
-            // --- 2. 固定計算「今年度」的數據 ---
-            var yearOrders = await _context.Orders
-               .Where(o => o.Orderdate.Year == currentYear)
-               .ToListAsync();
+                // d. 智慧圖表：單日查每小時，多日查每日 (邏輯不變)
+                bool isSingleDay = startDate.Date == endDate.Date;
+                if (isSingleDay)
+                {
+                    salesTrendInterval = "Hourly";
+                    var salesByHour = filteredOrders.GroupBy(o => o.Orderdate.Hour)
+                        .ToDictionary(g => g.Key, g => g.Sum(o => o.PayableAmount));
+                    salesTrend = Enumerable.Range(0, 24).Select(hour => new SalesDataPoint
+                    {
+                        Label = $"{hour:00}:00",
+                        Value = salesByHour.ContainsKey(hour) ? salesByHour[hour] : 0
+                    }).ToList();
+                }
+                else
+                {
+                    salesTrendInterval = "Daily";
+                    salesTrend = filteredOrders.GroupBy(o => o.Orderdate.Date)
+                        .Select(g => new SalesDataPoint { Label = g.Key.ToString("MM/dd"), Value = g.Sum(o => o.PayableAmount) })
+                        .ToList();
+                }
 
-            // 今年營業額趨勢圖 (每月)
-            // 1. 先把今年有數據的月份和對應的「營業額」放到字典中，方便查詢
-            var revenueByMonth = yearOrders
-                .GroupBy(o => o.Orderdate.Month)
-                .ToDictionary(g => g.Key, g => g.Sum(o => o.PayableAmount));
+                // e. 訂單量也根據「區間」計算
+                orderCountTrend = filteredOrders.GroupBy(o => o.Orderdate.Date)
+                    .Select(g => new SalesDataPoint { Label = g.Key.ToString("MM/dd"), Value = g.Count() })
+                    .ToList();
+            }
 
-            // 2. 先把今年有數據的月份和對應的「訂單量」放到字典中
-            var orderCountByMonth = yearOrders
-                .GroupBy(o => o.Orderdate.Month)
-                .ToDictionary(g => g.Key, g => (decimal)g.Count()); // 使用 decimal 以匹配 DTO
-
-            // 3. 產生一個 1 到 12 的完整月份列表
-            var allMonths = Enumerable.Range(1, 12);
-
-            // 4. 遍歷完整月份列表，從字典中取值，如果沒有就補 0
-            var yearRevenueTrend = allMonths.Select(month => new SalesDataPoint
-            {
-                Label = $"{month}月",
-                Value = revenueByMonth.ContainsKey(month) ? revenueByMonth[month] : 0
-            }).ToList();
-
-            var yearOrderCountTrend = allMonths.Select(month => new SalesDataPoint
-            {
-                Label = $"{month}月",
-                Value = orderCountByMonth.ContainsKey(month) ? orderCountByMonth[month] : 0
-            }).ToList();
-
+            // --- 組合最終回傳的 DTO ---
             var result = new SalesAnalysisDto
             {
-                SelectedRangeTotalRevenue = selectedRangeTotal,
-                MonthlySales = monthlySales,
-                DailySales = dailySalesChartData,
-                SalesDetails = salesDetailsData,
-                YearRevenueTrend = yearRevenueTrend,
-                YearOrderCountTrend = yearOrderCountTrend
+                ThisMonthTotalRevenue = thisMonthTotalRevenue,
+                SelectedRangeTotalRevenue = selectedRangeTotalRevenue,
+                SalesTrend = salesTrend,
+                SalesTrendInterval = salesTrendInterval,
+                OrderCountTrend = orderCountTrend
             };
 
             return Ok(result);
