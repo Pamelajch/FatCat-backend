@@ -12,6 +12,6 @@ namespace api_backend.rrDOTs
         public string Password { get; set; }
 
         // 👇 新增這個屬性
-        public bool RememberMe { get; set; } = false; // 預設為 false
+        public bool RememberMe { get; set; } = false; // 預設為 false  
     }
 }
