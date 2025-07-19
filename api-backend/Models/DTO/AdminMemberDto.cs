@@ -3,7 +3,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace api_backend.Models.DTO
 {
-    public class AdminMemberDto
+    //會員列表
+    public class AdminMemberDto 
     {
         public int UserId { get; set; }
         public string Name { get; set; }

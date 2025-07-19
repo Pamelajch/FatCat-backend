@@ -6,10 +6,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using api_backend.Models;
+using api_backend.Models.DTO;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace api_backend.Controllers
 {
-    //其實沒有用到的controller///////////////////////////////////////////////////////////////////////////////
 
     [Route("api/[controller]")]
     [ApiController]
@@ -22,88 +24,226 @@ namespace api_backend.Controllers
             _context = context;
         }
 
-        // GET: api/Admins
+        // GET: api/Admins - 取得管理員列表（支援搜尋、排序、分頁）
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Admin>>> GetAdmins()
+        public async Task<ActionResult<AdminListResponseDTO>> GetAdmins([FromQuery] AdminQueryDTO query)
         {
-            return await _context.Admins.ToListAsync();
-        }
-
-        // GET: api/Admins/5
-        [HttpGet("{id}")]
-        public async Task<ActionResult<Admin>> GetAdmin(int id)
-        {
-            var admin = await _context.Admins.FindAsync(id);
-
-            if (admin == null)
-            {
-                return NotFound();
-            }
-
-            return admin;
-        }
-
-        // PUT: api/Admins/5
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutAdmin(int id, Admin admin)
-        {
-            if (id != admin.AdminId)
-            {
-                return BadRequest();
-            }
-
-            _context.Entry(admin).State = EntityState.Modified;
-
             try
             {
-                await _context.SaveChangesAsync();
+                var queryable = _context.Admins.AsQueryable();
+
+                //排除已刪除的管理員
+                queryable = queryable.Where(a => a.Status != 2);
+
+                //搜尋功能
+                if (!string.IsNullOrEmpty(query.SearchKeyword))
+                {
+                    var keyword = query.SearchKeyword.Trim().ToLower();
+                    queryable = queryable.Where(a => a.Email.Contains(keyword) || a.Name.Contains(keyword) || a.Phone.Contains(keyword));
+                }
+
+                //排序功能
+                queryable = query.SortBy?.ToLower() switch
+                {
+                    "name" => query.SortOrder?.ToLower() == "desc" ? 
+                        queryable.OrderByDescending(a => a.Name) : 
+                        queryable.OrderBy(a => a.Name),
+                    "email" => query.SortOrder?.ToLower() == "desc" ?
+                        queryable.OrderByDescending(a => a.Email) :
+                        queryable.OrderBy(a => a.Email),
+                    "phone" => query.SortOrder?.ToLower() == "desc" ?
+                        queryable.OrderByDescending(a => a.Phone) :
+                        queryable.OrderBy(a => a.Phone),
+                    "role" => query.SortOrder?.ToLower() == "desc" ? 
+                        queryable.OrderByDescending(a => a.Role) :
+                        queryable.OrderBy(a => a.Role),
+                    "status" => query.SortOrder?.ToLower() == "desc" ?
+                        queryable.OrderByDescending(a => a.Status) :
+                        queryable.OrderBy(a => a.Status),
+                    _ => query.SortOrder?.ToLower() == "desc" ? 
+                        queryable.OrderByDescending(a => a.AdminId) :
+                        queryable.OrderBy(a => a.AdminId) //預設排序
+                };
+
+                //計算總數
+                var totalCount = await queryable.CountAsync();
+                var totalPages = (int)Math.Ceiling((double)totalCount / query.PageSize);
+
+                //分頁
+                var admins = await queryable
+                    .Skip((query.Page - 1) * query.PageSize)
+                    .Take(query.PageSize)
+                    .Select(a => new AdminSettingsDTO
+                    {
+                        AdminId = a.AdminId,
+                        Email = a.Email,
+                        Name = a.Name,
+                        Phone = a.Phone,
+                        Role = a.Role,
+                        Status = a.Status
+                    })
+                    .ToListAsync();
+                return Ok(new AdminListResponseDTO
+                {
+                    Admins = admins,
+                    TotalCount = totalCount,
+                    TotalPages = totalPages,
+                    CurrentPage = query.Page
+                });
             }
-            catch (DbUpdateConcurrencyException)
+            catch (Exception ex) 
             {
-                if (!AdminExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
+                return StatusCode(500, new { message= "取得管理員列表時發生錯誤",error = ex.Message});
             }
-
-            return NoContent();
         }
 
-        // POST: api/Admins
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-        [HttpPost]
-        public async Task<ActionResult<Admin>> PostAdmin(Admin admin)
+        // GET: api/Admins/5 - 取得單一管理員詳細資訊
+        [HttpGet("{id}")]
+        public async Task<ActionResult<AdminSettingsDTO>> GetAdmin(int id)
         {
-            _context.Admins.Add(admin);
-            await _context.SaveChangesAsync();
+            try
+            {
+                var admin = await _context.Admins
+                    .Where(a=>a.AdminId == id && a.Status != 2)
+                    .Select(a=> new AdminSettingsDTO 
+                    {
+                        AdminId = a.AdminId,
+                        Email = a.Email,
+                        Name = a.Name,
+                        Phone = a.Phone,
+                        Role = a.Role,
+                        Status = a.Status
+                    })
+                    .FirstOrDefaultAsync();
 
-            return CreatedAtAction("GetAdmin", new { id = admin.AdminId }, admin);
+                if (admin == null || admin.Status == 2) //已刪除的管理員
+                {
+                    return NotFound(new { message = "管理員不存在或已被刪除" });
+                }
+                return Ok(admin);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "取得管理員詳細資訊時發生錯誤", error = ex.Message });
+            }
         }
 
-        // DELETE: api/Admins/5
+        // POST: api/Admins - 新增管理員
+        [HttpPost]
+        public async Task<ActionResult<AdminSettingsDTO>> CreateAdmin(AdminCreateDTO createDto)
+        {
+            try
+            {
+                //檢查Email是否已存在
+                var existingAdmin = await _context.Admins
+                    .FirstOrDefaultAsync(a => a.Email == createDto.Email && a.Status != 2);//排除已刪除的管理員
+
+                if (existingAdmin != null)
+                {
+                    return BadRequest(new { message = "此Email已被使用" });
+                }
+
+                //密碼加密
+                var hashedPassword = HashPassword(createDto.Password);
+
+                //建立新的管理員實體
+                var admin = new Admin
+                {
+                    Email = createDto.Email,
+                    Password = hashedPassword,
+                    Name = createDto.Name,
+                    Phone = createDto.Phone,
+                    Role = createDto.Role,
+                    Status = 1 //預設狀態為啟用
+                };
+                _context.Admins.Add(admin);
+                await _context.SaveChangesAsync();
+
+                var result = new AdminSettingsDTO
+                {
+                    AdminId = admin.AdminId,
+                    Email = admin.Email,
+                    Name = admin.Name,
+                    Phone = admin.Phone,
+                    Role = admin.Role,
+                    Status = admin.Status
+                }; 
+
+                return CreatedAtAction(nameof(GetAdmin), new { id = admin.AdminId }, result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "新增管理員時發生錯誤", error = ex.Message });
+            }
+        }
+
+        // PUT: api/Admins/5 - 更新管理員資訊
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateAdmin(int id, AdminUpdateDTO updateDto)
+        {
+            try
+            {
+                var admin = await _context.Admins.FindAsync(id);
+                if (admin == null || admin.Status == 2) //已刪除的管理員
+                {
+                    return NotFound(new { message = "管理員不存在或已被刪除" });
+                }
+                //檢查Email是否已存在（排除當前管理員）
+                var existingAdmin = await _context.Admins
+                    .Where(a => a.AdminId != id && a.Email == updateDto.Email && a.Status != 2)
+                    .FirstOrDefaultAsync();
+                if (existingAdmin != null)
+                {
+                    return BadRequest(new { message = "此Email已被其他管理員使用" });
+                }
+
+                //更新管理員資訊
+                admin.Email = updateDto.Email;
+                admin.Name = updateDto.Name;
+                admin.Phone = updateDto.Phone;
+                admin.Role = updateDto.Role;
+                admin.Status = updateDto.Status;
+
+                await _context.SaveChangesAsync();
+                return Ok(new {message = "管理員資料更新成功"});
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "更新管理員資訊時發生錯誤", error = ex.Message });
+            }
+        }
+
+        // DELETE: api/Admins/{id} - 刪除管理員
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAdmin(int id)
         {
-            var admin = await _context.Admins.FindAsync(id);
-            if (admin == null)
+            try
             {
-                return NotFound();
+                var admin = await _context.Admins.FindAsync(id);
+                if (admin == null || admin.Status == 2) //已刪除的管理員
+                {
+                    return NotFound(new { message = "管理員不存在或已被刪除" });
+                }
+                //將狀態設為已刪除
+                admin.Status = 2; //2代表已刪除
+                await _context.SaveChangesAsync();
+                return Ok(new { message = "管理員已成功刪除" });
             }
-
-            _context.Admins.Remove(admin);
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "刪除管理員時發生錯誤", error = ex.Message });
+            }
         }
 
-        private bool AdminExists(int id)
+        //密碼加密方法
+        private string HashPassword(string password)
         {
-            return _context.Admins.Any(e => e.AdminId == id);
+            using (var sha256 = SHA256.Create())
+            {
+                var bytes = Encoding.UTF8.GetBytes(password);
+                var hash = sha256.ComputeHash(bytes);
+                return Convert.ToBase64String(hash);
+            }
         }
     }
 }
