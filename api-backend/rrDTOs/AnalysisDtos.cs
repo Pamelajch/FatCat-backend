@@ -25,13 +25,16 @@ namespace api_backend.DTOs
     }
 
     // 會員分析頁面所需的完整數據包
+    // DTOs/AnalysisDtos.cs
     public class MemberAnalysisDto
     {
-        public ChartData<int> NewMemberTrend { get; set; }
-        public ChartData<int> LoyaltyDistribution { get; set; }
-        public List<TopSpenderDto> TopSpenders { get; set; }
+        // 將 (圖表資料結構) >>　NewMemberCount (一個單純的數字)
+        public int NewMemberCount { get; set; }
+
         public List<DistributionDto> GenderDistribution { get; set; }
         public List<DistributionDto> AgeDistribution { get; set; }
+        public ChartData<int> LoyaltyDistribution { get; set; }
+        public List<TopSpenderDto> TopSpenders { get; set; }
     }
 
     //=========================== 分析報表 - 產品 ===============================
