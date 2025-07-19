@@ -21,43 +21,59 @@ namespace api_backend.Controllers
 
         [HttpGet("member")]
         public async Task<ActionResult<MemberAnalysisDto>> GetMemberAnalysis(
-            [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+    [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
         {
-            // 確保 endDate 包含當天結束的時間
             var adjustedEndDate = endDate.Date.AddDays(1).AddTicks(-1);
 
-            // 1. 新註冊會員趨勢 (只看註冊日期)
-            var newMemberTrend = await _context.Users
-                .Where(u => u.Registerdate >= startDate && u.Registerdate <= adjustedEndDate)
-                .GroupBy(u => u.Registerdate.Month)
-                .Select(g => new { Month = g.Key, Count = g.Count() })
-                .OrderBy(x => x.Month)
+            // 【新】1. 區間新註冊會員數 (從趨勢圖變成一個數字)
+            var newMemberCount = await _context.Users
+                .CountAsync(u => u.Registerdate >= startDate && u.Registerdate <= adjustedEndDate);
+
+            // 2. 獲取在該區間內有「消費」的會員 UserIds
+            var activeUserIds = await _context.Orders
+                .Where(o => o.Orderdate >= startDate && o.Orderdate <= adjustedEndDate)
+                .Select(o => o.UserId)
+                .Distinct()
                 .ToListAsync();
 
-            var newMemberChart = new ChartData<int>
-            {
-                Labels = newMemberTrend.Select(x => $"{x.Month}月").ToList(),
-                Values = newMemberTrend.Select(x => x.Count).ToList()
-            };
+            // 【新】3. 會員性別分布 (只分析在該區間有消費的會員)
+            var genderDistribution = await _context.Users
+                .Where(u => activeUserIds.Contains(u.UserId))
+                .GroupBy(u => u.Gender)
+                .Select(g => new DistributionDto { Key = g.Key == 1 ? "男性" : (g.Key == 2 ? "女性" : "未提供"), Count = g.Count() })
+                .ToListAsync();
 
-            // 2. 會員忠誠度 & 3. 高消費會員排行榜 (看訂單日期)
-            // 注意：這邊需要 Order Model，我先假設你有一個 Order Model 且包含 UserId, Orderdate, TotalAmount
+            // 【新】4. 會員年齡分布 (也只分析在該區間有消費的會員)
+            var now = DateTime.Today;
+            var activeUsersWithBirthdate = await _context.Users
+                .Where(u => activeUserIds.Contains(u.UserId) && u.Birthdate.HasValue)
+                .ToListAsync();
+
+            var ageGroups = new Dictionary<string, int> { { "20歲以下", 0 }, { "20-29歲", 0 }, { "30-39歲", 0 }, { "40-49歲", 0 }, { "50歲以上", 0 } };
+            foreach (var user in activeUsersWithBirthdate)
+            {
+                var age = now.Year - user.Birthdate.Value.Year;
+                if (user.Birthdate.Value.Date > now.AddYears(-age)) age--;
+
+                if (age < 20) ageGroups["20歲以下"]++;
+                else if (age <= 29) ageGroups["20-29歲"]++;
+                else if (age <= 39) ageGroups["30-39歲"]++;
+                else if (age <= 49) ageGroups["40-49歲"]++;
+                else ageGroups["50歲以上"]++;
+            }
+            var ageDistribution = ageGroups.Select(g => new DistributionDto { Key = g.Key, Count = g.Value }).ToList();
+
+            // 5. 會員忠誠度 & 高消費會員 (邏輯不變，但改用 PayableAmount)
             var userOrderStats = await _context.Orders
                 .Where(o => o.Orderdate >= startDate && o.Orderdate <= adjustedEndDate)
                 .GroupBy(o => o.UserId)
-                .Select(g => new
-                {
+                .Select(g => new {
                     UserId = g.Key,
                     OrderCount = g.Count(),
-                    TotalSpending = g.Sum(o => o.TotalAmount) // 假設訂單總額欄位為 TotalAmount
-                })
-                .ToListAsync();
+                    TotalSpending = g.Sum(o => o.PayableAmount) // 【推薦】改用實收金額
+                }).ToListAsync();
 
-            // 2. 會員忠誠度分布
-            var loyaltyCounts = new Dictionary<string, int>
-            {
-                { "1 次", 0 }, { "2-4 次", 0 }, { "5-10 次", 0 }, { "10+ 次", 0 }
-            };
+            var loyaltyCounts = new Dictionary<string, int> { { "1 次", 0 }, { "2-4 次", 0 }, { "5-10 次", 0 }, { "10+ 次", 0 } };
             foreach (var stat in userOrderStats)
             {
                 if (stat.OrderCount == 1) loyaltyCounts["1 次"]++;
@@ -65,67 +81,25 @@ namespace api_backend.Controllers
                 else if (stat.OrderCount <= 10) loyaltyCounts["5-10 次"]++;
                 else loyaltyCounts["10+ 次"]++;
             }
-            var loyaltyChart = new ChartData<int>
-            {
-                Labels = loyaltyCounts.Keys.ToList(),
-                Values = loyaltyCounts.Values.ToList()
-            };
+            var loyaltyChart = new ChartData<int> { Labels = loyaltyCounts.Keys.ToList(), Values = loyaltyCounts.Values.ToList() };
 
-            // 3. 高消費會員排行榜
-            var topSpenderIds = userOrderStats
-                .OrderByDescending(s => s.TotalSpending)
-                .Take(10)
-                .ToList();
-            var userIds = topSpenderIds.Select(s => s.UserId).ToList();
-            var userNames = await _context.Users
-                .Where(u => userIds.Contains(u.UserId))
-                .ToDictionaryAsync(u => u.UserId, u => u.Name);
+            var topSpenderStats = userOrderStats.OrderByDescending(s => s.TotalSpending).Take(10).ToList();
+            var userIds = topSpenderStats.Select(s => s.UserId).ToList();
+            var userNames = await _context.Users.Where(u => userIds.Contains(u.UserId)).ToDictionaryAsync(u => u.UserId, u => u.Name);
+            var topSpenders = topSpenderStats.Select(s => new TopSpenderDto { UserName = userNames.ContainsKey(s.UserId) ? userNames[s.UserId] : "未知用戶", TotalAmount = s.TotalSpending }).ToList();
 
-            var topSpenders = topSpenderIds.Select(s => new TopSpenderDto
-            {
-                UserName = userNames.ContainsKey(s.UserId) ? userNames[s.UserId] : "未知用戶",
-                TotalAmount = s.TotalSpending
-            }).ToList();
-
-
-            // 4. 會員性別分布 (此項不需時間篩選，分析的是所有會員)
-            var genderDistribution = await _context.Users
-                .GroupBy(u => u.Gender)
-                .Select(g => new DistributionDto { Key = g.Key == 1 ? "男性" : (g.Key == 2 ? "女性" : "未提供"), Count = g.Count() })
-                .ToListAsync();
-
-            // 5. 會員年齡分布 (此項也不需時間篩選)
-            var ageGroups = new Dictionary<string, Func<DateTime, bool>>
-            {
-                { "20歲以下", d => (DateTime.Today.Year - d.Year) < 20 },
-                { "20-29歲", d => (DateTime.Today.Year - d.Year) >= 20 && (DateTime.Today.Year - d.Year) <= 29 },
-                { "30-39歲", d => (DateTime.Today.Year - d.Year) >= 30 && (DateTime.Today.Year - d.Year) <= 39 },
-                { "40-49歲", d => (DateTime.Today.Year - d.Year) >= 40 && (DateTime.Today.Year - d.Year) <= 49 },
-                { "50歲以上", d => (DateTime.Today.Year - d.Year) >= 50 }
-            };
-            var allUsersWithBirthdate = await _context.Users.Where(u => u.Birthdate.HasValue).ToListAsync();
-            var ageDistribution = ageGroups
-                .Select(g => new DistributionDto
-                {
-                    Key = g.Key,
-                    Count = allUsersWithBirthdate.Count(u => g.Value(u.Birthdate.Value))
-                })
-                .ToList();
-
-
-            // 組合最終回傳的 DTO
+            // 【新】組合最終回傳的 DTO
             var result = new MemberAnalysisDto
             {
-                NewMemberTrend = newMemberChart,
-                LoyaltyDistribution = loyaltyChart,
-                TopSpenders = topSpenders,
+                NewMemberCount = newMemberCount, // 改成單一數字
                 GenderDistribution = genderDistribution,
-                AgeDistribution = ageDistribution
+                AgeDistribution = ageDistribution,
+                LoyaltyDistribution = loyaltyChart,
+                TopSpenders = topSpenders
             };
 
             return Ok(result);
         }
-
 
         // =================== 分析報表 - 產品 ===================
 
