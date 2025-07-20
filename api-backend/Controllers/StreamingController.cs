@@ -42,10 +42,11 @@ namespace api_backend.Controllers
                 StreamStatus = 1, // 1: LIVE
                 StartedAt = DateTime.UtcNow,
                 CreatedAt = DateTime.UtcNow,
+                ScheduledAt = DateTime.Now,
                 AdminId = 1, // 暫時寫死
-                IvsChannelArn = ivsConfig["ChannelArn"],
+                //IvsChannelArn = ivsConfig["ChannelArn"],
                 IvsPlaybackUrl = ivsConfig["PlaybackUrl"],
-                IvsStreamKey = ivsConfig["StreamKey"]
+                IvsStreamKey = ivsConfig["StreamKey"],
             };
 
             _context.Livestreams.Add(newStream);

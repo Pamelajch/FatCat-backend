@@ -18,7 +18,7 @@ public partial class Livestream
     public string IvsPlaybackUrl { get; set; }
 
     // 我們也把 Channel ARN 存起來，這對呼叫 AWS API 至關重要
-    public string IvsChannelArn { get; set; } // 這是 AWS IVS 的 Channel ARN 額外新增的
+    //public string IvsChannelArn { get; set; } // 這是 AWS IVS 的 Channel ARN 額外新增的
 
     public string IvsStreamKey { get; set; }
 
