@@ -22,10 +22,14 @@ namespace api_backend.Controllers
 
         // GET: api/OrderDetails
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<OrderDetail>>> GetOrderDetails()
+        public async Task<ActionResult<IEnumerable<OrderDetail>>> GetOrderDetails([FromQuery] int? orderId)
         {
-            return await _context.OrderDetails.ToListAsync();
+            if (orderId.HasValue)
+                return await _context.OrderDetails.Where(od => od.OrderId == orderId.Value).ToListAsync();
+            else
+                return await _context.OrderDetails.ToListAsync();
         }
+
 
         // GET: api/OrderDetails/5
         [HttpGet("{id}")]
@@ -40,6 +44,7 @@ namespace api_backend.Controllers
 
             return orderDetail;
         }
+
 
         // PUT: api/OrderDetails/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
