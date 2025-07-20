@@ -140,7 +140,7 @@ namespace api_backend.Controllers
             return Ok(result);
         }
 
-        // GET: api/Products/special 給特殊款泡麵的api
+        // GET: api/Products/special 特殊款泡麵的api
         [HttpGet("special")]
         public IActionResult GetSpecialNoodles()
         {
