@@ -174,14 +174,14 @@ namespace api_backend.Controllers
         public async Task<ActionResult<SalesAnalysisDto>> GetSalesAnalysis(
             [FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
         {
-            // --- 1. 計算固定的「本月銷售總額」(邏輯不變) ---
+            // --- 1. 計算固定的「本月銷售總額」 ---
             var now = DateTime.Now;
             var startOfMonth = new DateTime(now.Year, now.Month, 1);
             var thisMonthTotalRevenue = await _context.Orders
                 .Where(o => o.Orderdate.Date >= startOfMonth.Date && o.Orderdate.Date <= now.Date)
                 .SumAsync(o => o.PayableAmount);
 
-            // --- 2. 【核心修改】判斷日期範圍，決定要執行哪種查詢邏輯 ---
+            // --- 2. 判斷日期範圍，決定要執行哪種查詢邏輯 ---
             List<SalesDataPoint> salesTrend;
             string salesTrendInterval;
             List<SalesDataPoint> orderCountTrend;

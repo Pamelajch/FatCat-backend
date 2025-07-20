@@ -1,6 +1,31 @@
 ﻿// DTOs/AnalysisDtos.cs 
 namespace api_backend.DTOs
 {
+    //=========================== 儀錶板 ===============================
+
+    // 用於熱銷商品/類別的結構
+    public class BestSellerDto
+    {
+        public string Name { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    // 儀表板頁面所需的完整數據包
+    public class DashboardDto
+    {
+        // Banner
+        public decimal CurrentMonthSalesTotal { get; set; }
+
+        // 四張 KPI 卡片
+        public decimal TodaySalesTotal { get; set; }
+        public int TodayOrderCount { get; set; }
+        public BestSellerDto MonthlyBestSellingProduct { get; set; }
+        public BestSellerDto MonthlyBestSellingCategory { get; set; }
+
+        // 兩個圖表
+        public List<SalesDataPoint> YearRevenueTrend { get; set; }
+        public List<TopSpenderDto> TopSpenders { get; set; }
+    }
     //=========================== 分析報表 - 會員 ===============================
 
     // 通用圖表數據結構
@@ -89,4 +114,5 @@ namespace api_backend.DTOs
         // 圖表 #4：區間訂單量統計
         public List<SalesDataPoint> OrderCountTrend { get; set; }
     }
+
 }
