@@ -24,6 +24,21 @@ namespace api_backend.Controllers
             _configuration = configuration;
         }
 
+
+        // GET: /api/streaming/history - 取得過去的直播紀錄
+        [HttpGet("history")]
+        public async Task<ActionResult<IEnumerable<Livestream>>> GetStreamHistory()
+        {
+            var history = await _context.Livestreams
+                .Where(l => l.StreamStatus == 2) // 2: ENDED
+                .OrderByDescending(l => l.StartedAt)
+                .Take(20) // 只取最近 20 筆
+                .ToListAsync();
+
+            return Ok(history);
+        }
+
+
         // POST: /api/streaming/start - 管理員開始直播 (此方法完全不變)
         [HttpPost("start")]
         public async Task<ActionResult<StreamCredentialsDto>> StartStream([FromBody] StartStreamRequest request)
