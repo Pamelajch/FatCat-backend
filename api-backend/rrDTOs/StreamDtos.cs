@@ -14,7 +14,8 @@
     {
         public string Title { get; set; }
         public string PlaybackUrl { get; set; }
-        public string ChatRoomArn { get; set; } // 讓前端知道要加入哪個聊天室
+
+        //public string ChatRoomArn { get; set; } // 讓前端知道要加入哪個聊天室
     }
 
     // 用於 /start 接收的參數

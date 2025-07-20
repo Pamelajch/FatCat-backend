@@ -15,6 +15,14 @@ builder.Services.AddDbContext<TeamDb2Context>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("TeamDb2"));
 });
+// 【AWS 服務註冊】
+// 1. 載入 appsettings.json 中 "AWS" 區塊的設定
+builder.Services.AddDefaultAWSOptions(builder.Configuration.GetAWSOptions());
+// 2. 註冊 IVS 和 IVSChat 的客戶端服務到 DI 容器
+builder.Services.AddAWSService<Amazon.IVS.IAmazonIVS>();
+//builder.Services.AddAWSService<Amazon.IVSChat.IAmazonIVSChat>();
+
+// 【AWS 服務註冊結束】
 
 //設定CORS權限(先做全開放，後面再一步步限縮)
 string CorsPolicyName = "AllowAllOrigins";  //權限名稱 AllowAllOrigins
@@ -72,10 +80,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-// 註冊 AWS IVS 服務
-//builder.Services.AddAWSService<IAmazonIVS>(builder.Configuration.GetAWSOptions());
-// 註冊我們的 LiveStreamService
-//builder.Services.AddScoped<LiveStreamService>();
+
 // 添加 SignalR
 builder.Services.AddSignalR();
 
