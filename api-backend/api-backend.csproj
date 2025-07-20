@@ -15,7 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWSSDK.IVS" Version="4.0.0.13" />
+    <PackageReference Include="AWSSDK.IVS" Version="4.0.0.14" />
+    <PackageReference Include="AWSSDK.Ivschat" Version="4.0.0.14" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="MailKit" Version="4.13.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
