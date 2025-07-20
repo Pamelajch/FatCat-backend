@@ -17,5 +17,5 @@ public partial class Notification
 
     public int NotificationType { get; set; }
 
-    public DateTime? Time { get; set; }
+    public DateTime? Time { get; set; }  
 }
