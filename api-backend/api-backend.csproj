@@ -4,6 +4,7 @@
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<RootNamespace>api_backend</RootNamespace>
+		<UserSecretsId>1a64142a-daa1-4d8d-95c6-264a507652c1</UserSecretsId>
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Remove="Servers\*" />
@@ -30,4 +31,5 @@
 		<Folder Include="wwwroot\ProductImages\" />
 		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.0" />
 	</ItemGroup>
+	<ProjectExtensions><VisualStudio><UserProperties appsettings_1json__JsonSchema="" /></VisualStudio></ProjectExtensions>
 </Project>

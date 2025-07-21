@@ -60,9 +60,9 @@ namespace api_backend.Controllers
             {
                 Title = request.Title,
                 StreamStatus = 1,
-                StartedAt = DateTime.UtcNow,
-                CreatedAt = DateTime.UtcNow,
-                ScheduledAt = DateTime.UtcNow,
+                StartedAt = DateTime.Now,
+                CreatedAt = DateTime.Now,
+                ScheduledAt = DateTime.Now,
                 AdminId = 1,
                 IvsPlaybackUrl = ivsConfig["PlaybackUrl"],
                 IvsStreamKey = ivsConfig["StreamKey"],
@@ -83,7 +83,7 @@ namespace api_backend.Controllers
             var liveStream = await _context.Livestreams.FirstOrDefaultAsync(l => l.StreamStatus == 1);
             if (liveStream == null) return NotFound("目前沒有正在進行的直播。");
             liveStream.StreamStatus = 2;
-            liveStream.EndedAt = DateTime.UtcNow;
+            liveStream.EndedAt = DateTime.Now;
             await _context.SaveChangesAsync();
             return Ok("直播已成功結束。");
         }
