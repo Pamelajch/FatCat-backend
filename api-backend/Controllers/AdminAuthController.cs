@@ -6,6 +6,7 @@ using api_backend.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore; // 👈 確保有引用 EF Core
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization; 
 
 namespace api_backend.Controllers
 {
@@ -22,9 +23,12 @@ namespace api_backend.Controllers
             _context = context; // 👈 初始化 DbContext
         }
 
+        // 管理員登入
+        // POST api/admin/login
         [HttpPost("login")]
         public async Task<IActionResult> Login(AdminLoginDto loginDto)
         {
+            // 調用認證服務
             var token = await _adminAuthService.LoginAsync(loginDto);
 
             if (token == null)
@@ -32,7 +36,6 @@ namespace api_backend.Controllers
                 return Unauthorized("無效的帳號或密碼。");
             }
 
-            // 👇👇👇【新增的修改】
             // 登入成功後，從資料庫撈取管理員資料，以便回傳給前端
             var admin = await _context.Admins
                 .AsNoTracking()

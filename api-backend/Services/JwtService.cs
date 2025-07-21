@@ -78,15 +78,15 @@ namespace api_backend.Services
             // 2. 建立專屬於 Admin 的 Claims
             var claims = new[]
             {
-        new Claim("AdminId", admin.AdminId.ToString()),
-        new Claim(ClaimTypes.Name, admin.Name),
-        new Claim(ClaimTypes.Email, admin.Email),
-        new Claim(ClaimTypes.Role, admin.Role),
+                new Claim("AdminId", admin.AdminId.ToString()),
+                new Claim(ClaimTypes.Name, admin.Name),
+                new Claim(ClaimTypes.Email, admin.Email),
+                new Claim(ClaimTypes.Role, admin.Role),
 
-        // 3.和 jj 一樣的標準 Claims (Jti, Iat)，確保 Token 結構一致
-        new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-        new Claim(JwtRegisteredClaimNames.Iat, new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
-    };
+                // 3.和 jj 一樣的標準 Claims (Jti, Iat)，確保 Token 結構一致
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new Claim(JwtRegisteredClaimNames.Iat, new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
+            };
 
             // 4. Token 的其他設定 (金鑰、發行者、受眾) 完全沿用，確保加密和驗證方式一致
             var key = _configuration["Jwt:Key"];

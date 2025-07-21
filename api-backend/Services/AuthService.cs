@@ -39,7 +39,7 @@ namespace api_backend.Services
                     return null; //用戶不存在
                 }
 
-                // 3. 驗證密碼
+                // 3. 驗證密碼功能區------------------------------------------------
                 bool isPasswordValid = false;
 
                 //因為資料庫已生成明文密碼的假資料，所以需要做此修改，將既存的明文密碼轉成雜湊密碼
@@ -69,6 +69,7 @@ namespace api_backend.Services
                     return null; // 密碼錯誤
                 }
 
+               // 驗證密碼功能區end------------------------------------
                 // 4. 檢查用戶狀態（Status=1表示正常）
                 if (user.Status != 1) 
                 {

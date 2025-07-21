@@ -31,7 +31,7 @@ namespace api_backend.Models.DTO
         public int NotificationId { get; set; }
         public int? UserId { get; set; }
         public int? AdminId { get; set; }
-        public string ReceiverName { get; set; }
+        public string? ReceiverName { get; set; }
         public bool IsRead { get; set; }
         public DateTime? ReadTime { get; set; }
         public DateTime? NotificationTime { get; set; }
@@ -46,5 +46,7 @@ namespace api_backend.Models.DTO
         public DateTime? Time { get; set; }
         public bool IsRead { get; set; }
         public DateTime? ReadTime { get; set; }
+        public int ReceiverId { get; internal set; }
+
     }
 }
