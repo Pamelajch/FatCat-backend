@@ -27,7 +27,7 @@ namespace api_backend.Services
             var audience = _configuration["Jwt:Audience"];
             // 根據 rememberMe 參數決定過期時間
             // false: 1小時後自動登出, true: 30天 (720小時)
-            var expiryHours = rememberMe ? 720 : 1;
+            var expiryHours = rememberMe ? 720 : 24;
 
             var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
             var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
@@ -73,7 +73,7 @@ namespace api_backend.Services
         public string GenerateTokenForAdmin(Admin admin, bool rememberMe = false)
         {
             // 1. 沿用 jj 的過期時間邏輯
-            var expiryHours = rememberMe ? 720 : 1; // 記住我:30天, 否則:1小時
+            var expiryHours = rememberMe ? 720 : 24; // 記住我:30天, 否則:1小時
 
             // 2. 建立專屬於 Admin 的 Claims
             var claims = new[]
