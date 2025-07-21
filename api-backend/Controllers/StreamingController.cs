@@ -1,13 +1,8 @@
-﻿// ========================================================================
-// 區塊 1：命名空間 (Using Statements)
-// ========================================================================
-using Amazon;
+﻿using Amazon;
 using Amazon.Runtime;
 using Amazon.Ivschat;
 using Amazon.Ivschat.Model;
-//using Amazon.IVS.Model;
 using api_backend.DTOs;
-//using Amazon.IVS;
 using api_backend.Models;
 using api_backend.rrDTOs;
 using Microsoft.AspNetCore.Mvc;
