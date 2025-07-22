@@ -1,14 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using api_backend.Models;
+using api_backend.Models.DTO;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using api_backend.Models;
-using api_backend.Models.DTO;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace api_backend.Controllers
 {
@@ -234,6 +235,103 @@ namespace api_backend.Controllers
                 return StatusCode(500, new { message = "刪除管理員時發生錯誤", error = ex.Message });
             }
         }
+
+        // 超級管理員查看已刪除的管理員列表
+        // GET: api/Admins/deleted
+        [HttpGet("deleted")]
+        [Authorize(Roles = "超級管理員")]
+        public async Task<IActionResult> GetDeletedAdmins([FromQuery] string searchKeyword = "",
+            [FromQuery] string sortBy = "AdminId",
+            [FromQuery] string sortOrder = "desc",
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            try
+            {
+                var query = _context.Admins.Where(a => a.Status == 2); // 狀態 = 2 表示已刪除
+
+                // 搜尋篩選
+                if (!string.IsNullOrEmpty(searchKeyword))
+                {
+                    query = query.Where(a =>
+                        a.Name.Contains(searchKeyword) ||
+                        a.Email.Contains(searchKeyword) ||
+                        a.Phone.Contains(searchKeyword));
+                }
+
+                // 排序
+                query = sortBy.ToLower() switch
+                {
+                    "name" => sortOrder.ToLower() == "desc" ? query.OrderByDescending(a => a.Name) : query.OrderBy(a => a.Name),
+                    "email" => sortOrder.ToLower() == "desc" ? query.OrderByDescending(a => a.Email) : query.OrderBy(a => a.Email),
+                    "role" => sortOrder.ToLower() == "desc" ? query.OrderByDescending(a => a.Role) : query.OrderBy(a => a.Role),
+                    _ => sortOrder.ToLower() == "desc" ? query.OrderByDescending(a => a.AdminId) : query.OrderBy(a => a.AdminId)
+                };
+
+                // 分頁
+                var totalCount = await query.CountAsync();
+                var admins = await query
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .Select(a => new
+                    {
+                        a.AdminId,
+                        a.Email,
+                        a.Name,
+                        a.Phone,
+                        a.Role,
+                        a.Status
+                    })
+                    .ToListAsync();
+
+                return Ok(new
+                {
+                    success = true,
+                        admins,
+                        totalCount,
+                        page,
+                        pageSize,
+                        totalPages = (int)Math.Ceiling((double)totalCount / pageSize)
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        // PUT: api/Admins/{id}/restore
+        [HttpPut("{id}/restore")]
+        [Authorize(Roles = "超級管理員")]
+        public async Task<IActionResult> RestoreAdmin(int id)
+        {
+            try
+            {
+                var admin = await _context.Admins.FindAsync(id);
+                if (admin == null)
+                {
+                    return NotFound(new { success = false, message = "管理員不存在" });
+                }
+
+                if (admin.Status != 2)
+                {
+                    return BadRequest(new { success = false, message = "該管理員未被刪除" });
+                }
+
+                // 復原管理員（設為啟用狀態）
+                admin.Status = 1;
+
+                await _context.SaveChangesAsync();
+
+                return Ok(new { success = true, message = "管理員復原成功" });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+
 
         //密碼加密方法
         private string HashPassword(string password)
