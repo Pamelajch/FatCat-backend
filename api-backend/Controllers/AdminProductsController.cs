@@ -75,16 +75,40 @@ namespace api_backend.Controllers
 
         // GET: api/AdminProducts/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Product>> GetProduct(int id)
+        public async Task<ActionResult<object>> GetProduct(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.Sort)
+                .Include(p => p.ProductImages)
+                .Where(p => p.ProductsId == id)
+                .Select(p => new
+                {
+                    p.ProductsId,
+                    p.Name,
+                    p.Description,
+                    p.Price,
+                    p.Stock,
+                    Status = p.Status, // 0 or 1
+                    CategoryId = p.CategoryId,
+                    SortId = p.SortId,
+                    StockAlert = p.StockAlert,
+                    LowerthanAlert = p.LowerthanAlert,
+                    Images = p.ProductImages.Select(img => new
+                    {
+                        img.ProductImagesId,
+                        ImageUrl = "/ProductImages/" + img.ImageUrl,
+                        img.IsMain
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync();
 
             if (product == null)
             {
                 return NotFound();
             }
 
-            return product;
+            return Ok(product);
         }
 
         // PUT: api/AdminProducts/5
