@@ -193,7 +193,12 @@ namespace api_backend.Controllers
         public async Task<IActionResult> UpdateReportStatus(int id, [FromBody] UpdateReportStatusDto dto)
         {
             // 1. 根據 ID 找出要更新的檢舉紀錄
-            var reviewReport = await _context.ReviewReports.FindAsync(id);
+            var reviewReport = await _context.ReviewReports
+                // ★☆ jj 新增,要寫入通知資料表
+                .Include(r => r.User) //包含 User 資訊
+                .Include(r => r.Review) // 包含 Review 資訊
+                .Include(r => r.Admin) // 包含 ReportStatus 資訊
+                .FirstOrDefaultAsync(r=>r.ReportId == id);
 
             if (reviewReport == null)
             {
@@ -209,6 +214,13 @@ namespace api_backend.Controllers
             {
                 // 3. 儲存變更到資料庫
                 await _context.SaveChangesAsync();
+
+                // ★☆ jj 新增,要寫入通知資料表
+                // 4. 如果狀態是「成立」(1) 或「不成立」(2)，則發送通知給檢舉人
+                if (dto.NewStatusId == 1 || dto.NewStatusId == 2)
+                {
+                    await SendReviewReportNotification(reviewReport, dto.NewStatusId);
+                }
             }
             catch (DbUpdateException ex)
             {
@@ -219,6 +231,53 @@ namespace api_backend.Controllers
             // 4. 回傳成功 (NoContent 通常用於 PUT/DELETE 成功後)
             return NoContent();
         }
+
+        /// <summary>
+        /// 發送評論檢舉處理結果通知給檢舉人 ★☆ jj 新增
+        /// </summary>
+        /// <param name="reviewReport">檢舉紀錄</param>
+        /// <param name="statusId">處理結果狀態ID</param>
+        private async Task SendReviewReportNotification(ReviewReport reviewReport, int statusId)
+        {
+            try
+            {
+                // 1. 建立通知內容
+                string statusText = statusId == 1 ? "成立" : "不成立";
+                string title = $"評論檢舉處理結果通知";
+                string description = $"您於 {reviewReport.CreatedAt:yyyy/MM/dd HH:mm} 檢舉的評論已處理完成，審核結果為「{statusText}」。";
+
+                // 2. 建立 Notification 記錄
+                var notification = new Notification
+                {
+                    Title = title,
+                    Description = description,
+                    NotificationType = 9, // 評論相關通知
+                    Time = DateTime.Now,
+                    AdminId = reviewReport.AdminId ?? 1 // 使用處理的管理員ID，如果沒有則使用預設值
+                };
+
+                _context.Notifications.Add(notification);
+                await _context.SaveChangesAsync(); // 先儲存以取得 NotificationId
+
+                // 3. 建立 NotificationReceiver 記錄，發送給檢舉人
+                var notificationReceiver = new NotificationReceiver
+                {
+                    NotificationId = notification.NotificationId,
+                    UserId = reviewReport.UserId, // 發送給檢舉人
+                    IsRead = false
+                };
+
+                _context.NotificationReceivers.Add(notificationReceiver);
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex) 
+            {
+                // 記錄錯誤但不中斷主要流程
+                // 在實際環境中，你可能會想要記錄到日誌系統
+                Console.WriteLine($"發送評論檢舉通知時發生錯誤: {ex.Message}");
+            }
+        }
+
 
     }
 
