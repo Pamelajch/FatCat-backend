@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using api_backend.Models;
+using api_backend.Models.DTO;
 
 namespace api_backend.Controllers
 {
@@ -114,30 +115,90 @@ namespace api_backend.Controllers
         // PUT: api/AdminProducts/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutProduct(int id, Product product)
+        public async Task<IActionResult> PutProduct(int id, AdminProductEditDto dto)
         {
-            if (id != product.ProductsId)
+            var product = await _context.Products
+                .Include(p => p.ProductImages)
+                .FirstOrDefaultAsync(p => p.ProductsId == id);
+
+            if (product == null) return NotFound();
+
+            // 更新基本欄位
+            product.Name = dto.Name;
+            product.Description = dto.Description;
+            product.Price = dto.Price;
+            product.Stock = dto.Stock;
+            product.Status = dto.Status;
+            product.CategoryId = dto.CategoryId;
+            product.SortId = dto.SortId;
+            product.StockAlert = dto.StockAlert;
+            product.LowerthanAlert = dto.LowerthanAlert;
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        //上傳新圖片
+        [HttpPost("{id}/images")]
+        public async Task<IActionResult> UploadProductImage(int id, IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+                return BadRequest("請提供圖片");
+
+            // ✅ 確保沒有夾帶路徑
+            var safeFileName = Path.GetFileName(file.FileName);
+
+            var savePath = Path.Combine("wwwroot", "ProductImages", safeFileName);
+
+            using (var stream = new FileStream(savePath, FileMode.Create))
             {
-                return BadRequest();
+                await file.CopyToAsync(stream);
             }
 
-            _context.Entry(product).State = EntityState.Modified;
+            var image = new ProductImage
+            {
+                ProductId = id,
+                ImageUrl = $"/ProductImages/{safeFileName}",
+                IsMain = 0
+            };
 
-            try
+            _context.ProductImages.Add(image);
+            await _context.SaveChangesAsync();
+
+            return Ok(image);
+        }
+
+        //設定主圖片
+        [HttpPost("images/{imageId}/set-main")]
+        public async Task<IActionResult> SetMainImage(int imageId)
+        {
+            var image = await _context.ProductImages.FindAsync(imageId);
+            if (image == null) return NotFound();
+
+            // 先把同商品的所有圖片 IsMain 設為 0
+            var images = _context.ProductImages
+                .Where(i => i.ProductId == image.ProductId);
+
+            foreach (var img in images)
             {
-                await _context.SaveChangesAsync();
+                img.IsMain = 0;
             }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!ProductExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
+
+            image.IsMain = 1;
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        //刪除圖片
+        [HttpDelete("images/{imageId}")]
+        public async Task<IActionResult> DeleteImage(int imageId)
+        {
+            var image = await _context.ProductImages.FindAsync(imageId);
+            if (image == null) return NotFound();
+
+            _context.ProductImages.Remove(image);
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }
