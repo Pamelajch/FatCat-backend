@@ -203,7 +203,7 @@ namespace api_backend.Controllers
             // 2. 更新欄位
             reviewReport.ReportStatusId = dto.NewStatusId;
             reviewReport.AdminId = dto.AdminId;
-            reviewReport.ProcessedAt = DateTime.UtcNow; // 使用 UTC 標準時間，避免時區問題
+            reviewReport.ProcessedAt = DateTime.Now; 
 
             try
             {
