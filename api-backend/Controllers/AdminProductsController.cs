@@ -34,9 +34,12 @@ namespace api_backend.Controllers
                     p.Name,
                     p.Price,
                     p.Stock,
-                    Status = p.Status == 1 ? "上架中" : "已下架",     // 顯示用中文
-                    IsAvailable = p.Status == 1,                     // 程式邏輯用布林
+                    p.Status,
+                    IsAvailable = p.Status == 1,
+                    StatusText = p.Status == 1 ? "上架中" : "已下架",
+                    CategoryId = p.CategoryId,
                     CategoryName = p.Category.Name,
+                    SortId = p.SortId,
                     SortName = p.Sort.Name,
                     MainImage = "/ProductImages/" +
                         (p.ProductImages.FirstOrDefault(i => i.IsMain == 1).ImageUrl ?? "default.jpg")
@@ -44,6 +47,30 @@ namespace api_backend.Controllers
                 .ToListAsync();
 
             return Ok(products);
+        }
+
+        // PATCH: api/AdminProducts/ToggleStatus/5
+        [HttpPatch("ToggleStatus/{id}")]
+        public async Task<IActionResult> ToggleStatus(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null)
+            {
+                return NotFound();
+            }
+
+            // 切換 Status（1 = 上架, 0 = 下架）
+            product.Status = (byte)(product.Status == 1 ? 0 : 1);
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "狀態已更新",
+                newStatus = product.Status,
+                isAvailable = product.Status == 1,
+                statusText = product.Status == 1 ? "上架中" : "已下架"
+            });
         }
 
         // GET: api/AdminProducts/5
