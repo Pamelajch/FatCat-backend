@@ -158,7 +158,7 @@ namespace api_backend.Controllers
             var image = new ProductImage
             {
                 ProductId = id,
-                ImageUrl = $"/ProductImages/{safeFileName}",
+                ImageUrl = safeFileName, // ← 只儲存檔名
                 IsMain = 0
             };
 
