@@ -19,10 +19,6 @@ namespace api_backend.Controllers
     [ApiController]
     public class StreamingController : ControllerBase
     {
-        // ========================================================================
-        // 區塊 2：私有欄位 & 建構函式
-        // 【重要】我們不再注入 IAmazonIvschat，回到最單純的狀態
-        // ========================================================================
         private readonly TeamDb2Context _context;
         private readonly IConfiguration _configuration;
 
@@ -33,7 +29,7 @@ namespace api_backend.Controllers
         }
 
         // ========================================================================
-        // 區塊 3：API 端點 (API Endpoints)
+        // API 端點 (API Endpoints)
         // ========================================================================
 
         // GET: /api/streaming/history - 取得過去的直播紀錄 (保證可正常運作)
@@ -48,7 +44,7 @@ namespace api_backend.Controllers
             return Ok(history);
         }
 
-        // POST: /api/streaming/start - 管理員開始一場新的直播 (保證可正常運作)
+        // POST: /api/streaming/start - 管理員開始一場新的直播 
         [HttpPost("start")]
         public async Task<ActionResult<StreamCredentialsDto>> StartStream([FromBody] StartStreamRequest request)
         {
@@ -69,6 +65,9 @@ namespace api_backend.Controllers
             };
             _context.Livestreams.Add(newStream);
             await _context.SaveChangesAsync();
+
+            // 【★ 核心邏輯 ★】
+            // Start API 的職責很單純：建立直播紀錄，並回傳 OBS 需要的 ingestEndpoint 和 streamKey。
             return Ok(new StreamCredentialsDto
             {
                 IngestEndpoint = $"rtmps://{ivsConfig["IngestEndpoint"]}:443/app/",
@@ -93,7 +92,13 @@ namespace api_backend.Controllers
         public async Task<ActionResult<CurrentStreamDto>> GetCurrentStream()
         {
             var liveStream = await _context.Livestreams.FirstOrDefaultAsync(l => l.StreamStatus == 1);
-            if (liveStream == null) return Ok(null);
+
+            // 【★ 核心邏輯 ★】
+            // 邏輯非常單純：有直播就回傳資料，沒直播就回傳 null。
+            if (liveStream == null)
+            {
+                return Ok(null);
+            }
 
             return Ok(new CurrentStreamDto
             {
