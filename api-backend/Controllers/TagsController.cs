@@ -22,9 +22,16 @@ namespace api_backend.Controllers
 
         // GET: api/Tags
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Tag>>> GetTags()
+        public async Task<ActionResult<IEnumerable<object>>> GetTags()
         {
-            return await _context.Tags.ToListAsync();
+            var tags = await _context.Tags
+                .Select(t => new {
+                    t.TagsId,
+                    t.Name
+                })
+                .ToListAsync();
+
+            return Ok(tags);
         }
 
         // GET: api/Tags/5

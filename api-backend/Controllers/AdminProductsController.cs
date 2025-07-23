@@ -113,6 +113,22 @@ namespace api_backend.Controllers
             return Ok(product);
         }
 
+        // GET: api/AdminProducts/{id}/tags
+        [HttpGet("{id}/tags")]
+        public async Task<ActionResult<IEnumerable<object>>> GetProductTags(int id)
+        {
+            var tags = await _context.ProductTags
+                .Where(pt => pt.ProductId == id)
+                .Include(pt => pt.Tag)
+                .Select(pt => new {
+                    pt.Tag.TagsId,
+                    pt.Tag.Name
+                })
+                .ToListAsync();
+
+            return Ok(tags);
+        }
+
         //廚餘桶功能
         // GET: api/AdminProducts/deleted
         [HttpGet("deleted")]
@@ -174,6 +190,29 @@ namespace api_backend.Controllers
             product.SortId = dto.SortId;
             product.StockAlert = dto.StockAlert;
             product.LowerthanAlert = dto.LowerthanAlert;
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        // 更新商品標籤
+        // PUT: api/AdminProducts/{id}/tags
+        [HttpPut("{id}/tags")]
+        public async Task<IActionResult> UpdateProductTags(int id, [FromBody] List<int> tagIds)
+        {
+            // 先刪除現有的關聯
+            var existingTags = _context.ProductTags.Where(pt => pt.ProductId == id);
+            _context.ProductTags.RemoveRange(existingTags);
+
+            // 新增新的關聯
+            foreach (var tagId in tagIds.Distinct())
+            {
+                _context.ProductTags.Add(new ProductTag
+                {
+                    ProductId = id,
+                    TagId = tagId
+                });
+            }
 
             await _context.SaveChangesAsync();
             return NoContent();
