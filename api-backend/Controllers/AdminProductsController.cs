@@ -113,6 +113,27 @@ namespace api_backend.Controllers
             return Ok(product);
         }
 
+        //廚餘桶功能
+        // GET: api/AdminProducts/deleted
+        [HttpGet("deleted")]
+        public async Task<ActionResult<IEnumerable<object>>> GetDeletedProducts()
+        {
+            return await _context.Products
+                .Where(p => p.IsDeleted == 1)
+                .Include(p => p.Category)
+                .Include(p => p.Sort)
+                .Select(p => new {
+                    p.ProductsId,
+                    p.Name,
+                    p.Price,
+                    p.Stock,
+                    CategoryName = p.Category.Name,
+                    SortName = p.Sort.Name,
+                    p.UpdatedAt
+                })
+                .ToListAsync();
+        }
+
         //復原被刪除的商品
         // POST: api/AdminProducts/{id}/restore
         [HttpPost("{id}/restore")]
