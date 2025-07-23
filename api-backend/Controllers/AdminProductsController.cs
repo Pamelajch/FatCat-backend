@@ -26,6 +26,7 @@ namespace api_backend.Controllers
         public async Task<ActionResult<IEnumerable<object>>> GetProducts()
         {
             var products = await _context.Products
+                .Where(p => p.IsDeleted == 0) // 篩掉被刪除的
                 .Include(p => p.Category)
                 .Include(p => p.Sort)
                 .Include(p => p.ProductImages)
@@ -110,6 +111,25 @@ namespace api_backend.Controllers
             }
 
             return Ok(product);
+        }
+
+        //復原被刪除的商品
+        // POST: api/AdminProducts/{id}/restore
+        [HttpPost("{id}/restore")]
+        public async Task<IActionResult> RestoreProduct(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null)
+            {
+                return NotFound();
+            }
+
+            product.IsDeleted = 0;
+            product.UpdatedAt = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
 
         // PUT: api/AdminProducts/5
@@ -233,7 +253,10 @@ namespace api_backend.Controllers
                 return NotFound();
             }
 
-            _context.Products.Remove(product);
+            // 改成軟刪除
+            product.IsDeleted = 1; // byte 型別，用 1 表示刪除
+            product.UpdatedAt = DateTime.Now;
+
             await _context.SaveChangesAsync();
 
             return NoContent();
