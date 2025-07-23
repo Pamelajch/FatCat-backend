@@ -26,7 +26,7 @@ namespace api_backend.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<CampaignDto>>> GetCampaigns()
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
 
             var campaigns = await _context.Campaigns
                 // 篩選出符合前台顯示條件的活動
@@ -56,7 +56,7 @@ namespace api_backend.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<CampaignDto>> GetCampaign(int id)
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
 
             var campaignDto = await _context.Campaigns
                 .Where(c => c.CampaignId == id && c.IsPublished == true && c.StartDate <= now && c.EndDate >= now)
