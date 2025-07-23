@@ -141,7 +141,7 @@ namespace api_backend.Controllers
             }
             catch (Exception ex)
             {
-                // 加上更詳細的日誌，方便未來偵錯
+                // 加上更詳細的日誌，方便未來偵錯~
                 Console.WriteLine($"產生 Chat Token 失敗: {ex.ToString()}");
                 return StatusCode(500, $"產生 Chat Token 失敗: {ex.Message}");
             }
