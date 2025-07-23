@@ -26,7 +26,7 @@ namespace api_backend.Controllers
         public async Task<ActionResult<IEnumerable<object>>> GetProducts()
         {
             var products = await _context.Products
-                .Where(p => p.IsDeleted == 0) // 篩掉被刪除的
+                .Where(p => p.IsDeleted == 0) // 篩掉被軟刪的
                 .Include(p => p.Category)
                 .Include(p => p.Sort)
                 .Include(p => p.ProductImages)
