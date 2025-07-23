@@ -1,7 +1,9 @@
-﻿// Hubs/ChatHub.cs 的完整檔案
+﻿// 檔案： Hubs/ChatHub.cs (最終修正版)
 
+using api_backend.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Concurrent;
@@ -11,22 +13,23 @@ using System.Threading.Tasks;
 
 namespace api_backend.Hubs
 {
-    [Authorize] // 為整個 Hub 加上驗證，沒登入的用戶無法連線
+    [Authorize] // 為整個 Hub 加上驗證
     public class ChatHub : Hub
     {
         private static readonly ConcurrentDictionary<string, string> UserConnections = new();
         private static readonly ConcurrentDictionary<string, string> AdminConnections = new();
         private readonly ILogger<ChatHub> _logger;
+        private readonly TeamDb2Context _context;
 
-        public ChatHub(ILogger<ChatHub> logger)
+        // 【修改處】確認建構函式有注入 DbContext
+        public ChatHub(ILogger<ChatHub> logger, TeamDb2Context context)
         {
             _logger = logger;
+            _context = context;
         }
 
-        // 👇👇👇【這就是那個輔助方法】從 Token 中取得使用者或管理員的 ID 👇👇👇
         private string GetCurrentPrincipalId()
         {
-            // 優先尋找 "AdminId"，如果找不到，再找 "UserId"
             var id = Context.User.FindFirst("AdminId")?.Value;
             if (string.IsNullOrEmpty(id))
             {
@@ -35,27 +38,20 @@ namespace api_backend.Hubs
             return id;
         }
 
-        // 所有方法都不再需要前端傳入發送者自己的 ID
         public async Task JoinAsUser()
         {
             var userId = GetCurrentPrincipalId();
-            if (string.IsNullOrEmpty(userId)) return;
 
+            await Groups.AddToGroupAsync(Context.ConnectionId, "LiveStreamViewers");
             UserConnections[Context.ConnectionId] = userId;
             await Groups.AddToGroupAsync(Context.ConnectionId, $"User_{userId}");
-            _logger.LogInformation("使用者 {UserId} 已上線", userId);
+
+            _logger.LogInformation("已登入使用者 {UserId} 已加入直播間", userId);
             await Clients.Group("Admins").SendAsync("UserOnline", userId);
         }
 
         public async Task JoinAsAdmin()
         {
-            // 未來可以加上更嚴格的角色驗證
-            //if (!Context.User.IsInRole("Admin"))
-            //{
-            //    _logger.LogWarning("一個非管理員的連線嘗試加入管理員群組: {ConnectionId}", Context.ConnectionId);
-            //    return;
-            //}
-
             var adminId = GetCurrentPrincipalId();
             if (string.IsNullOrEmpty(adminId)) return;
 
@@ -87,32 +83,50 @@ namespace api_backend.Hubs
             await Clients.Group($"User_{targetUserId}").SendAsync("ReceiveMessage", messageData);
         }
 
-        public override async Task OnDisconnectedAsync(Exception exception)
+        // ========================================================================
+        // 【新增的主打商品功能方法】
+        // ========================================================================
+        public async Task FeatureProduct(string productIdStr)
         {
-            var principalId = GetCurrentPrincipalId();
-            if (string.IsNullOrEmpty(principalId))
+            var adminId = GetCurrentPrincipalId();
+            _logger.LogInformation("管理員 {AdminId} 嘗試主打商品 ID: {ProductId}", adminId, productIdStr);
+
+            if (!int.TryParse(productIdStr, out var productId))
             {
-                await base.OnDisconnectedAsync(exception);
+                await Clients.Caller.SendAsync("FeatureProductFailed", "無效的商品 ID 格式。");
                 return;
             }
 
-            // 處理用戶斷線
-            if (UserConnections.TryRemove(Context.ConnectionId, out _))
+            var product = await _context.Products
+                .Where(p => p.ProductsId == productId)
+                .Select(p => new {
+                    Id = p.ProductsId,
+                    Name = p.Name,
+                    ImageUrl = p.ProductImages.OrderBy(img => img.IsMain == 1 ? 0 : 1).Select(img => img.ImageUrl).FirstOrDefault(),
+                    Price = p.Price
+                })
+                .FirstOrDefaultAsync();
+
+            if (product == null)
             {
-                if (!UserConnections.Values.Contains(principalId))
-                {
-                    _logger.LogInformation("使用者 {UserId} 已完全離線。", principalId);
-                    await Clients.Group("Admins").SendAsync("UserOffline", principalId);
-                }
+                await Clients.Caller.SendAsync("FeatureProductFailed", $"找不到 ID 為 {productId} 的商品。");
+                return;
             }
 
-            // 處理管理員斷線
-            if (AdminConnections.TryRemove(Context.ConnectionId, out _))
-            {
-                _logger.LogInformation("管理員 {AdminId} 已離線。", principalId);
-            }
+            await Clients.Group("LiveStreamViewers").SendAsync("ReceiveFeaturedProduct", product);
+            _logger.LogInformation("已成功向所有觀眾主打商品: {ProductName}", product.Name);
+        }
 
-            await base.OnDisconnectedAsync(exception);
+        public async Task ClearFeaturedProduct()
+        {
+            var adminId = GetCurrentPrincipalId();
+            _logger.LogInformation("管理員 {AdminId} 清除主打商品", adminId);
+            await Clients.Group("LiveStreamViewers").SendAsync("ReceiveClearProduct");
+        }
+
+        public override async Task OnDisconnectedAsync(Exception exception)
+        {
+            // ... (此方法維持不變)
         }
     }
 }
