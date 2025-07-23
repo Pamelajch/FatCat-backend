@@ -78,7 +78,7 @@ namespace api_backend.Controllers
             {
                 UserId = currentUserId,
                 ProductId = addFavoriteDto.ProductId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.Now
             };
 
             _context.Favorites.Add(favorite);
