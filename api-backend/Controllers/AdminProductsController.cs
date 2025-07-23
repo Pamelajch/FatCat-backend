@@ -197,6 +197,15 @@ namespace api_backend.Controllers
             var image = await _context.ProductImages.FindAsync(imageId);
             if (image == null) return NotFound();
 
+            // === 刪除實體圖片檔案 ===
+            var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "ProductImages", image.ImageUrl);
+
+            if (System.IO.File.Exists(filePath))
+            {
+                System.IO.File.Delete(filePath);
+            }
+
+            // === 刪除資料庫紀錄 ===
             _context.ProductImages.Remove(image);
             await _context.SaveChangesAsync();
 
