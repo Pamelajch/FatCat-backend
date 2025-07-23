@@ -100,6 +100,8 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+builder.Services.AddHttpClient(); // 註冊 HttpClient(為了使用綠界API) by JJ 
+
 
 var app = builder.Build();
 
