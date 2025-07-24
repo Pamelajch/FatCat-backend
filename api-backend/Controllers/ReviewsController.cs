@@ -86,8 +86,12 @@ namespace api_backend.Controllers
         // ====================================================================
         // 功能 B：取得我的評論紀錄
         // ====================================================================
-        [HttpGet("reviews")] // <--- 這個路徑完全匹配前端的呼叫 /api/reviews
-        [Authorize]         // <--- 確保只有登入的使用者可以呼叫
+        // 檔案: Controllers/ReviewsController.cs (或你的評論API所在的Controller)
+        // 檔案: Controllers/ReviewsController.cs
+
+        // 【修改處 1】將 [HttpGet("reviews")] 改為 [HttpGet]
+        [HttpGet("reviews")]
+        [Authorize]
         public async Task<ActionResult<IEnumerable<ReviewDto>>> GetMyReviews()
         {
             // 1. 安全地獲取使用者 ID
@@ -100,9 +104,11 @@ namespace api_backend.Controllers
             // 2. 根據 UserId 查詢該使用者的所有評論
             var myReviews = await _context.Reviews
                 .Where(r => r.UserId == currentUserId)
-                .Include(r => r.Product) // 我們需要商品的名稱
+                .Include(r => r.Product)
                 .Include(r => r.ReviewAttachments)
-                .Include(r => r.Admin) // 也載入管理員回覆
+                .Include(r => r.Admin)
+                .Include(r => r.ReviewReports)
+                    .ThenInclude(rr => rr.ReasonType)
                 .OrderByDescending(r => r.CreatedAt)
                 .Select(r => new ReviewDto
                 {
@@ -114,7 +120,6 @@ namespace api_backend.Controllers
                     Rating = r.Rating,
                     Comment = r.Comment,
                     CreatedAt = r.CreatedAt,
-                    Status = r.Status,
                     Response = r.Response,
                     AdminName = r.Admin != null ? r.Admin.Name : null,
                     RespondedAt = r.RespondedAt,
@@ -122,14 +127,23 @@ namespace api_backend.Controllers
                     {
                         FilePath = a.FilePath,
                         FileName = a.FileName
-                    }).ToList()
-                    // 這裡不需要計算 Helpfulness，因為是使用者看自己的評論
+                    }).ToList(),
+
+                    Status = r.Status,
+
+                    // 【修改處 2】重新整理 LINQ 查詢的括號，解決綠線問題
+                    HiddenReason = (r.Status == false)
+                        ? r.ReviewReports
+                             .Where(rr => rr.ReportStatusId == 1)
+                             .OrderByDescending(rr => rr.ProcessedAt)
+                             .Select(rr => rr.ReasonType.ReasonName)
+                             .FirstOrDefault()
+                        : null
                 })
                 .ToListAsync();
 
             return Ok(myReviews);
         }
-
         // POST: api/products/5/reviews (使用者新增一則評論)
         // 檔案: /Controllers/ReviewsController.cs
         [HttpPost("products/{productId}/reviews")]

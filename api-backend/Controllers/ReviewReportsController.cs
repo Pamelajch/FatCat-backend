@@ -125,7 +125,6 @@ namespace api_backend.Controllers
         // 這個端點專門給後台管理頁面使用，回傳管理者需要的完整資訊
 
         // 檔案: ReviewReportsController.cs
-
         // 檔案: api_backend/Controllers/ReviewReportsController.cs
         // 檔案: /Controllers/ReviewReportsController.cs
 
@@ -208,8 +207,28 @@ namespace api_backend.Controllers
             // 2. 更新欄位
             reviewReport.ReportStatusId = dto.NewStatusId;
             reviewReport.AdminId = dto.AdminId;
-            reviewReport.ProcessedAt = DateTime.Now; 
+            reviewReport.ProcessedAt = DateTime.Now;
+            // 2.5. 檢查檢舉是否「成立」( StatusId = 1 代表成立)
+            if (dto.NewStatusId == 1)
+            {
+                // 如果檢舉成立，就去找出對應的評論並進行軟刪除
+                // 因為前面已經 Include(r => r.Review)，所以可以直接從 reviewReport.Review 取得
+                var targetReview = reviewReport.Review;
 
+                if (targetReview != null)
+                {
+                    // 軟刪除：將評論的 Status 設為 false (隱藏)
+                    targetReview.Status = false;
+                    // 我們可以順便記錄是哪個管理員處理的
+                    targetReview.AdminId = dto.AdminId;
+                }
+                else
+                {
+                    // 防呆：如果找不到對應的評論（可能已被刪除），可以記錄一個 Log
+                    // 在此情境下不阻斷流程，繼續更新檢舉狀態即可
+                    Console.WriteLine($"警告：檢舉 #{id} 成立，但找不到對應的評論 #{reviewReport.ReviewId}。");
+                }
+            }
             try
             {
                 // 3. 儲存變更到資料庫

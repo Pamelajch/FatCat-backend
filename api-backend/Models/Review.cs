@@ -28,7 +28,7 @@ public partial class Review
 
     public DateTime CreatedAt { get; set; }
 
-    public bool Status { get; set; }
+    public bool Status { get; set; }//1是顯示該評論 預設都是顯示,除非並檢舉成立
 
     public string Response { get; set; }
 
