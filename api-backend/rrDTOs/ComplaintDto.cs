@@ -12,5 +12,6 @@ namespace api_backend.rrDOTs
         public DateTime CreatedAt { get; set; }
         public string ResponseText { get; set; }
         public DateTime? ResolvedAt { get; set; }
+        public List<AttachmentDto> Attachments { get; set; }
     }
 }
