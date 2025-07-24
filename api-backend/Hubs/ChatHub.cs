@@ -113,7 +113,10 @@ namespace api_backend.Hubs
                 return;
             }
 
+            // 【修改處】除了廣播給觀眾，也要傳回給呼叫者(管理者自己)
             await Clients.Group("LiveStreamViewers").SendAsync("ReceiveFeaturedProduct", product);
+            await Clients.Caller.SendAsync("ReceiveFeaturedProduct", product); // <--- 新增這一行
+
             _logger.LogInformation("已成功向所有觀眾主打商品: {ProductName}", product.Name);
         }
 
@@ -121,12 +124,39 @@ namespace api_backend.Hubs
         {
             var adminId = GetCurrentPrincipalId();
             _logger.LogInformation("管理員 {AdminId} 清除主打商品", adminId);
+
+            // 【修改處】同樣地，清除時也要通知自己
             await Clients.Group("LiveStreamViewers").SendAsync("ReceiveClearProduct");
+            await Clients.Caller.SendAsync("ReceiveClearProduct"); // <--- 新增這一行
         }
 
         public override async Task OnDisconnectedAsync(Exception exception)
         {
-            // ... (此方法維持不變)
+            var principalId = GetCurrentPrincipalId();
+            if (string.IsNullOrEmpty(principalId))
+            {
+                await base.OnDisconnectedAsync(exception);
+                return;
+            }
+
+            // 處理用戶斷線
+            if (UserConnections.TryRemove(Context.ConnectionId, out _))
+            {
+                // 檢查是否該用戶的所有連線都已斷開
+                if (!UserConnections.Values.Contains(principalId))
+                {
+                    _logger.LogInformation("使用者 {UserId} 已完全離線。", principalId);
+                    await Clients.Group("Admins").SendAsync("UserOffline", principalId);
+                }
+            }
+
+            // 處理管理員斷線
+            if (AdminConnections.TryRemove(Context.ConnectionId, out _))
+            {
+                _logger.LogInformation("管理員 {AdminId} 已離線。", principalId);
+            }
+
+            await base.OnDisconnectedAsync(exception);
         }
     }
 }
