@@ -10,7 +10,7 @@ namespace api_backend.Models.DTO
         public string AddressTypeText { get; set; }
         public int? StoreType { get; set; }
         public string StoreName { get; set; }
-        public string StoreBranch { get; set; }
+        public string? StoreBranch { get; set; }
         public string City { get; set; }
         public string District { get; set; }
         public string AddressDetail { get; set; }

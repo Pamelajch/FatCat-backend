@@ -44,8 +44,8 @@ namespace api_backend.Services
                     throw new ArgumentException("超商類型為必填欄位");
                 if (string.IsNullOrEmpty(request.StoreName))
                     throw new ArgumentException("超商名稱為必填欄位");
-                if (string.IsNullOrEmpty(request.StoreBranch))
-                    throw new ArgumentException("超商分店為必填欄位");
+                //if (string.IsNullOrEmpty(request.StoreBranch))
+                //    throw new ArgumentException("超商分店為必填欄位");
             }
 
             // 如果設為預設地址，先取消其他地址的預設狀態
@@ -97,8 +97,8 @@ namespace api_backend.Services
                     throw new ArgumentException("超商類型為必填欄位");
                 if (string.IsNullOrEmpty(request.StoreName))
                     throw new ArgumentException("超商名稱為必填欄位");
-                if (string.IsNullOrEmpty(request.StoreBranch))
-                    throw new ArgumentException("超商分店為必填欄位");
+                //if (string.IsNullOrEmpty(request.StoreBranch))
+                //    throw new ArgumentException("超商分店為必填欄位");
             }
 
             // 如果設為預設地址，先取消其他地址的預設狀態

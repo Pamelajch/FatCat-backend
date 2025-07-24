@@ -57,10 +57,11 @@ namespace api_backend.Models.DTO
                     results.Add(new ValidationResult("超商名稱為必填欄位", new[] { nameof(StoreName) }));
                 }
 
-                if (string.IsNullOrEmpty(StoreBranch))
-                {
-                    results.Add(new ValidationResult("超商分店為必填欄位", new[] { nameof(StoreBranch) }));
-                }
+                // 把超商分店為必填欄位註解掉, 因為我不想讓它為必填
+                //if (string.IsNullOrEmpty(StoreBranch))
+                //{
+                //    results.Add(new ValidationResult("超商分店為必填欄位", new[] { nameof(StoreBranch) }));
+                //}
             }
 
             return results;
