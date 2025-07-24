@@ -293,15 +293,67 @@ namespace api_backend.Controllers
         }
 
         // POST: api/AdminProducts
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
+        // 新增商品
         [HttpPost]
-        public async Task<ActionResult<Product>> PostProduct(Product product)
+        public async Task<IActionResult> CreateProduct([FromBody] CreateProductDto dto)
         {
+            var product = new Product
+            {
+                Name = dto.Name,
+                Description = dto.Description,
+                Price = dto.Price,
+                Stock = dto.Stock,
+                Status = dto.Status,               // ← 對應 Status byte 欄位
+                CategoryId = dto.CategoryId,
+                SortId = dto.SortId,
+                SortOrder = dto.SortOrder,
+                StockAlert = dto.StockAlert,
+                LowerthanAlert = dto.LowerthanAlert,
+                IsDeleted = 0,
+                CreatedAt = DateTime.Now,
+                UpdatedAt = DateTime.Now
+            };
+
             _context.Products.Add(product);
+            await _context.SaveChangesAsync(); // 要先 Save 才有 ProductId 可用
+
+            foreach (var img in dto.Images)
+            {
+                // 確保只保留檔名，移除任何資料夾路徑
+                var fileName = Path.GetFileName(img.ImageUrl);
+
+                _context.ProductImages.Add(new ProductImage
+                {
+                    ProductId = product.ProductsId,
+                    ImageUrl = fileName,
+                    IsMain = (byte)(img.IsMain ? 1 : 0)
+                });
+            }
+
+            foreach (var tagId in dto.Tags)
+            {
+                _context.ProductTags.Add(new ProductTag
+                {
+                    ProductId = product.ProductsId,
+                    TagId = tagId
+                });
+            }
+
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction("GetProduct", new { id = product.ProductsId }, product);
+            return Ok(new { message = "商品新增成功", productId = product.ProductsId });
         }
+
+        // POST: api/AdminProducts
+        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
+        //[HttpPost]
+        //public async Task<ActionResult<Product>> PostProduct(Product product)
+        //{
+        //    _context.Products.Add(product);
+        //    await _context.SaveChangesAsync();
+
+        //    return CreatedAtAction("GetProduct", new { id = product.ProductsId }, product);
+        //}
 
         // DELETE: api/AdminProducts/5
         [HttpDelete("{id}")]
