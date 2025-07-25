@@ -357,5 +357,31 @@ namespace api_backend.Controllers
                 newCount = newHelpfulnessCount // 前端可以從 response.data.newCount 拿到這個值
             });
         }
+
+        // ====================================================================
+        // 功能 ：【新增】取得當前使用者「所有」已評論過的商品 ID 列表
+        // GET: api/reviews/by-user/reviewed-products
+        // ====================================================================
+        [HttpGet("reviews/by-user/reviewed-products")]
+        [Authorize] // 必須登入才能查詢
+        public async Task<ActionResult<IEnumerable<int>>> GetReviewedProductIdsForCurrentUser()
+        {
+            // 1. 從 Token 中獲取當前登入的使用者 ID
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!int.TryParse(userIdStr, out int currentUserId))
+            {
+                return Unauthorized("無法識別使用者身分。");
+            }
+
+            // 2. 查詢 Reviews 資料表，找出這位使用者評論過的所有 ProductsId
+            var reviewedProductIds = await _context.Reviews
+                .Where(r => r.UserId == currentUserId) // 只篩選當前使用者
+                .Select(r => r.ProductsId)             // 只選擇 ProductsId 欄位
+                .Distinct()                            // 確保不重複
+                .ToListAsync();
+
+            // 3. 回傳一個包含所有已評論過的 ProductId 的陣列
+            return Ok(reviewedProductIds);
+        }
     }
 }
