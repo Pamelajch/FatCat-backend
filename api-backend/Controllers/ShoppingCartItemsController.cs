@@ -90,7 +90,9 @@ namespace api_backend.Controllers
 
             _context.ShoppingCartItems.AddRange(items);
             await _context.SaveChangesAsync();
-            return Ok(items);
+
+            var itemIds = items.Select(i => i.ItemId).ToList(); // ✅ 拿到資料庫產生的 ID
+            return Ok(itemIds);  // ✅ 回傳正確的資料庫 ID list
         }
 
         // DELETE: api/ShoppingCartItems/5
