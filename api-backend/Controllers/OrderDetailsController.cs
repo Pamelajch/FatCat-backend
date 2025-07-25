@@ -79,14 +79,20 @@ namespace api_backend.Controllers
 
         // POST: api/OrderDetails
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-        [HttpPost]
-        public async Task<ActionResult<OrderDetail>> PostOrderDetail(OrderDetail orderDetail)
+     
+
+        [HttpPost("batch")]
+        public async Task<IActionResult> BatchPost([FromBody] List<OrderDetail> orderDetails)
         {
-            _context.OrderDetails.Add(orderDetail);
+            if (orderDetails == null || !orderDetails.Any())
+                return BadRequest("OrderDetails cannot be null or empty");
+
+            _context.OrderDetails.AddRange(orderDetails);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction("GetOrderDetail", new { id = orderDetail.OrderdetailId }, orderDetail);
+            return Ok(orderDetails.Select(o => o.OrderdetailId));
         }
+
 
         // DELETE: api/OrderDetails/5
         [HttpDelete("{id}")]

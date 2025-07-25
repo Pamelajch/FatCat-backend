@@ -83,6 +83,16 @@ namespace api_backend.Controllers
             return CreatedAtAction("GetShoppingCartItem", new { id = shoppingCartItem.ItemId }, shoppingCartItem);
         }
 
+        [HttpPost("batch")]
+        public async Task<IActionResult> PostShoppingCartItems(List<ShoppingCartItem> items)
+        {
+            if (items == null || !items.Any()) return BadRequest("Empty cart items.");
+
+            _context.ShoppingCartItems.AddRange(items);
+            await _context.SaveChangesAsync();
+            return Ok(items);
+        }
+
         // DELETE: api/ShoppingCartItems/5
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteShoppingCartItem(int id)
