@@ -1,6 +1,7 @@
 ﻿// 檔案： Hubs/ChatHub.cs (最終修正版)
 
 using api_backend.Models;
+using api_backend.rrDOTs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -63,23 +64,41 @@ namespace api_backend.Hubs
             await Clients.Caller.SendAsync("OnlineUsersList", onlineUsers);
         }
 
-        public async Task SendMessageToAdmin(string message)
+        public async Task SendMessageToAdmin(ChatMessage message)
         {
             var userId = GetCurrentPrincipalId();
             if (string.IsNullOrEmpty(userId)) return;
 
-            _logger.LogInformation("收到使用者 {UserId} 的訊息: '{Message}'", userId, message);
-            var messageData = new { userId, message, timestamp = DateTime.Now.ToString("o"), type = "user" };
+            _logger.LogInformation("收到使用者 {UserId} 的讯息: '{Message}'", userId, message.Message);
+
+            // 【修正】建立一个扁平结构的 messageData 物件
+            var messageData = new
+            {
+                userId, // 使用者的 ID
+                type = message.Type, // 使用前端传来的 type ("text" 或 "image")
+                message = message.Message, // 使用前端传来的 message (文字内容或图片URL)
+                timestamp = DateTime.Now // 使用 UTC 标准时间，让时区处理更标准
+            };
+
             await Clients.Group("Admins").SendAsync("ReceiveMessage", messageData);
         }
 
-        public async Task SendMessageToUser(string targetUserId, string message)
+        public async Task SendMessageToUser(string targetUserId, ChatMessage message)
         {
-            var adminId = GetCurrentPrincipalId();
+            var adminId = GetCurrentPrincipalId(); // 这会是 AdminId
             if (string.IsNullOrEmpty(adminId)) return;
 
-            _logger.LogInformation("管理員 {AdminId} 發送訊息給使用者 {UserId}", adminId, targetUserId);
-            var messageData = new { adminId, message, timestamp = DateTime.Now.ToString("o"), type = "admin" };
+            _logger.LogInformation("管理员 {AdminId} 发送讯息给使用者 {UserId}", adminId, targetUserId);
+
+            // 【修正】建立一个扁平结构的 messageData 物件
+            var messageData = new
+            {
+                userId = adminId, // 发送者是 admin
+                type = message.Type.StartsWith("admin") ? message.Type : $"admin-{message.Type}", // 自动加上 admin- 前缀
+                message = message.Message,
+                timestamp = DateTime.Now
+            };
+
             await Clients.Group($"User_{targetUserId}").SendAsync("ReceiveMessage", messageData);
         }
 
