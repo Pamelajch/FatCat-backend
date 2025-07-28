@@ -225,7 +225,7 @@ namespace api_backend.Controllers
             if (file == null || file.Length == 0)
                 return BadRequest("請提供圖片");
 
-            // ✅ 確保沒有夾帶路徑
+            // 確保沒有夾帶路徑
             var safeFileName = Path.GetFileName(file.FileName);
 
             var savePath = Path.Combine("wwwroot", "ProductImages", safeFileName);
