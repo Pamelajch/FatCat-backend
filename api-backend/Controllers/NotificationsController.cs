@@ -16,7 +16,6 @@ namespace api_backend.Controllers
             _context = context;
         }
 
-
         // 發送通知
         [HttpPost("Send")]
         public async Task<IActionResult> SendNotification([FromBody] CreateNotificationDto dto)
@@ -76,6 +75,7 @@ namespace api_backend.Controllers
 
             return Ok();
         }
+        
         // 查詢使用者通知
         [HttpGet("User/{userId}")]
         public IActionResult GetUserNotifications(int userId)
@@ -97,6 +97,33 @@ namespace api_backend.Controllers
                                 };
             return Ok(notifications.ToList());
         }
+
+        // 查詢管理員通知
+        [HttpGet("Admin/{adminId}")]
+        public IActionResult GetAdminNotifications(int adminId) 
+        {
+            var notifications = from nr in _context.NotificationReceivers
+                                join n in _context.Notifications on nr.NotificationId equals n.NotificationId
+                                where nr.AdminId == adminId
+                                orderby n.Time descending
+                                select new UserNotificationDto
+                                {
+                                    NotificationId = n.NotificationId,
+                                    Title = n.Title,
+                                    Description = n.Description,
+                                    NotificationType = n.NotificationType,
+                                    Time = n.Time,
+                                    IsRead = nr.IsRead,
+                                    ReadTime = nr.ReadTime,
+                                    ReceiverId = nr.ReceiverId
+                                };
+            return Ok(notifications.ToList());
+        }
+
+
+
+
+
 
         // 已讀通知
         [HttpPost("Read")]
