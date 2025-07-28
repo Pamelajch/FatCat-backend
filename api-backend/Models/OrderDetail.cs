@@ -15,7 +15,7 @@ public partial class OrderDetail
     [ForeignKey("Item")] // 新增 By rr 對應產品評論用的
     public int ItemId { get; set; }
 
-    public string ProductName { get; set; }
+    public string? ProductName { get; set; }
 
     public int? Quantity { get; set; }
 

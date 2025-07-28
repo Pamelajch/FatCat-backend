@@ -11,7 +11,7 @@ public partial class ShoppingCartItem
 
     public int ProductsId { get; set; }
 
-    public int CartId { get; set; }
+    public int? CartId { get; set; }
 
     public int? ProductVariantsId { get; set; }
 

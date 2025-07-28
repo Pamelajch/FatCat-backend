@@ -11,7 +11,7 @@ public partial class Order
 
     public int UserId { get; set; }
 
-    public int CartId { get; set; }
+    public int? CartId { get; set; }
 
     public DateTime Orderdate { get; set; }
 
@@ -29,5 +29,5 @@ public partial class Order
 
     public int ShippingStatusId { get; set; }
 
-    public int SupportpaymentMethodId { get; set; }
+    public int? SupportpaymentMethodId { get; set; }
 }
