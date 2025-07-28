@@ -1,6 +1,4 @@
-﻿// 檔案： Hubs/ChatHub.cs (最終修正版)
-
-using api_backend.Models;
+﻿using api_backend.Models;
 using api_backend.rrDOTs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -22,7 +20,7 @@ namespace api_backend.Hubs
         private readonly ILogger<ChatHub> _logger;
         private readonly TeamDb2Context _context;
 
-        // 【修改處】確認建構函式有注入 DbContext
+        //確認建構函式有注入 DbContext
         public ChatHub(ILogger<ChatHub> logger, TeamDb2Context context)
         {
             _logger = logger;
@@ -90,7 +88,7 @@ namespace api_backend.Hubs
 
             _logger.LogInformation("管理员 {AdminId} 发送讯息给使用者 {UserId}", adminId, targetUserId);
 
-            // 【修正】建立一个扁平结构的 messageData 物件
+            // 建立一个扁平结构的 messageData 物件
             var messageData = new
             {
                 userId = adminId, // 发送者是 admin

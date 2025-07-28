@@ -124,7 +124,6 @@ if (app.Environment.IsDevelopment())
 }
     
 
-
 //套用CORS權限(在program.cs套用，會影響專案所有的api控制器)
 app.UseCors(CorsPolicyName);
 app.UseHttpsRedirection();
