@@ -15,13 +15,6 @@ builder.Services.AddDbContext<TeamDb2Context>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("TeamDb2"));
 });
-// 【AWS 服務註冊】
-// 1. 載入 appsettings.json 中 "AWS" 區塊的設定
-//builder.Services.AddDefaultAWSOptions(builder.Configuration.GetAWSOptions());
-// 2. 註冊 IVS 和 IVSChat 的客戶端服務到 DI 容器
-//builder.Services.AddAWSService<Amazon.IVS.IAmazonIVS>();
-//builder.Services.AddAWSService<Amazon.Ivschat.IAmazonIvschat>();
-// 【AWS 服務註冊結束】
 
 
 //設定CORS權限(先做全開放，後面再一步步限縮)
@@ -61,19 +54,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
         };
-        // 【讓 JWT 驗證也能處理 SignalR 的 Token 】
+        // 【讓 JWT 驗證也能處理 SignalR 的 Token 】       
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
-                // SignalR 會把 Token 放在 access_token 這個查詢參數裡
+                // 先檢查一般使用者的 token
                 var accessToken = context.Request.Query["access_token"];
 
-                // 如果是連到 chatHub，且 Token 存在，就把它設定給驗證系統
+                // 再檢查管理者的 token
+                var adminToken = context.Request.Query["admin_token"];
+
                 var path = context.HttpContext.Request.Path;
-                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/chatHub"))
+
+                // 只要路徑是 chatHub，就進行檢查
+                if (path.StartsWithSegments("/chatHub", StringComparison.OrdinalIgnoreCase))
                 {
-                    context.Token = accessToken;
+                    // 【修改處】優先使用 accessToken
+                    if (!string.IsNullOrEmpty(accessToken))
+                    {
+                        context.Token = accessToken;
+                    }
+                    // 如果沒有 accessToken，再檢查 adminToken
+                    else if (!string.IsNullOrEmpty(adminToken))
+                    {
+                        context.Token = adminToken;
+                    }
                 }
                 return Task.CompletedTask;
             }
@@ -117,7 +123,6 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
     
-
 
 //套用CORS權限(在program.cs套用，會影響專案所有的api控制器)
 app.UseCors(CorsPolicyName);

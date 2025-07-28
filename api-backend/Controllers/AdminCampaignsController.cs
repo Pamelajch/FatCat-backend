@@ -1,5 +1,5 @@
 ﻿using api_backend.Models;
-using api_backend.rrDOTs; // 👈 記得 using 你的 DTOs 資料夾
+using api_backend.rrDOTs; 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.IO; // 👈 處理檔案路徑需要這個
@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace api_backend.Controllers
 {
-    [Route("api/admin/[controller]")] // 👈 建議加上 /admin 前綴，表明這是後台管理 API
+    [Route("api/admin/[controller]")] //  建議加上 /admin 前綴，表明這是後台管理 API
     [ApiController]
     public class AdminCampaignsController : ControllerBase
     {

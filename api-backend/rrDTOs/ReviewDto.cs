@@ -14,6 +14,7 @@ namespace api_backend.rrDOTs
         public string? Comment { get; set; }
         public DateTime CreatedAt { get; set; }
         public bool Status { get; set; }
+        public string HiddenReason { get; set; } // 可以是 null
 
         // 官方回應相關
         public string? Response { get; set; }

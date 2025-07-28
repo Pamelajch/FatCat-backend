@@ -40,6 +40,7 @@ namespace api_backend.Controllers
                 .Where(c => c.UserId == currentUserId)
                 .Include(c => c.ComplaintType)
                 .Include(c => c.ComplaintStatus)
+                .Include(c => c.ComplaintAttachments)
                 .OrderByDescending(c => c.CreatedAt)
                 .Select(c => new ComplaintDto
                 {
@@ -51,7 +52,13 @@ namespace api_backend.Controllers
                     ComplaintStatusName = c.ComplaintStatus.StatusName,
                     CreatedAt = c.CreatedAt,
                     ResponseText = c.ResponseText,
-                    ResolvedAt = c.ResolvedAt
+                    ResolvedAt = c.ResolvedAt,
+                    // 將載入的附件資料，轉換成 DTO 並放進去
+                    Attachments = c.ComplaintAttachments.Select(a => new AttachmentDto
+                    {
+                        AttachmentId = a.AttachmentId,
+                        FilePath = a.FilePath
+                    }).ToList()
                 })
                 .ToListAsync();
 
@@ -193,9 +200,19 @@ namespace api_backend.Controllers
                         ComplaintStatusName = cs != null ? cs.StatusName : "（狀態不存在）",
 
                         AdminId = complaint.AdminId,
-                        AdminName = adm != null ? adm.Name : "N/A"
-                    }
-                ).ToListAsync();
+                        AdminName = adm != null ? adm.Name : "N/A",
+
+                        // 【修改點】在這裡加入一個子查詢來獲取附件
+                        Attachments = (from att in _context.ComplaintAttachments
+                                       where att.ComplaintId == complaint.ComplaintId
+                                       select new AttachmentDto
+                                       {
+                                           AttachmentId = att.AttachmentId,
+                                           FilePath = att.FilePath
+                                       }).ToList()
+                                        }
+                            ).ToListAsync();
+
 
                 return Ok(result);
             }
