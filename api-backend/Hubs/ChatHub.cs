@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace api_backend.Hubs
 {
-    [Authorize] // 為整個 Hub 加上驗證
+    [Authorize] // 為整個 Hub 加上驗證~
     public class ChatHub : Hub
     {
         private static readonly ConcurrentDictionary<string, string> UserConnections = new();
