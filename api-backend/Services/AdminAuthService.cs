@@ -14,7 +14,7 @@ namespace api_backend.Services
     public class AdminAuthService : IAdminAuthService
     {
         private readonly TeamDb2Context _context;
-        private readonly JwtService _jwtService; // 我們會共用你隊友已經做好的 JwtService
+        private readonly JwtService _jwtService; 
 
         // 建構子注入 TeamDb2Context 和 JwtService
         public AdminAuthService(TeamDb2Context context, JwtService jwtService)
@@ -57,10 +57,8 @@ namespace api_backend.Services
                 isPasswordValid = true;
                 // 如果明文密碼正確，則更新為雜湊密碼
                 admin.Password = BCrypt.Net.BCrypt.HashPassword(loginDto.Password);
-                //不用急著存，等下方一起saveChanges
             }
-            // 4. 更新最後登入時間
-            //要寫入log資料表，之後再加
+            
 
             // 儲存密碼升級或登入時間
             await _context.SaveChangesAsync();
