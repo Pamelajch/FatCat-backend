@@ -5,28 +5,28 @@ using System.Security.Cryptography;
 using System.Linq;
 using System.Collections.Generic;
 using api_backend.Models.DTO;
+using Microsoft.AspNetCore.Http;
+using System.Threading.Tasks;
+using api_backend.Models;
+using Microsoft.EntityFrameworkCore;
 
-// 這邊是命名空間，依專案調整
 namespace api_backend.Controllers
 {
-
     [Route("api/[controller]")]
     [ApiController]
     public class EcpayController : ControllerBase
     {
-        private const string MerchantID = "3002607"; // 測試用 MerchantID
-        private const string HashKey = "pwFHCqoQZGmho4w6"; // 測試用 HashKey
-        private const string HashIV = "EkRm7iFT261dpevs"; // 測試用 HashIV
+        private const string MerchantID = "3002607"; // 測試用
+        private const string HashKey = "pwFHCqoQZGmho4w6";
+        private const string HashIV = "EkRm7iFT261dpevs";
         private const string ECPayGateway = "https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5";
 
         [HttpPost]
         public IActionResult CreateECPayPayment([FromBody] ECPayOrderDto dto)
         {
-            // 使用前端傳入的金額 (或從資料庫抓也可，確保一致性)
             int totalAmount = (int)Math.Round(dto.PayableAmount, 0, MidpointRounding.AwayFromZero);
             if (totalAmount <= 0)
                 return BadRequest("付款金額必須大於 0");
-
 
             var order = new Dictionary<string, string>
             {
@@ -37,10 +37,11 @@ namespace api_backend.Controllers
                 { "TotalAmount", totalAmount.ToString() },
                 { "TradeDesc", "購物平台訂單付款" },
                 { "ItemName", "商品一批" },
-                { "ReturnURL", "https://你的網域/api/ecpay/callback" },    // 付款成功綠界會回傳這裡
-                { "OrderResultURL", "https://你的前端/checkfinish" },     // 付款完成前端導向
+                { "ReturnURL", "https://localhost:7017/api/ecpay/callback" },
+                { "ClientBackURL", $"http://localhost:5180/checkoutfinish?orderId={dto.OrderId}" },
                 { "ChoosePayment", "Credit" },
-                { "EncryptType", "1" }
+                { "EncryptType", "1" },
+                { "CustomField1", dto.OrderId.ToString() } // ✅ 傳遞 orderId 到 callback
             };
 
             string checkMacValue = GenerateCheckMacValue(order);
@@ -58,27 +59,56 @@ namespace api_backend.Controllers
             return Content(sb.ToString(), "text/html");
         }
 
+        [HttpPost("callback")]
+        public async Task<IActionResult> ECPayCallback([FromForm] IFormCollection form, [FromServices] TeamDb2Context db)
+        {
+            try
+            {
+                string rtnCode = form["RtnCode"];
+                if (rtnCode != "1")
+                    return Content("0|FAIL");
+
+                string merchantTradeNo = form["MerchantTradeNo"];
+                int orderId = int.Parse(form["CustomField1"]);
+
+                // ✅ 查詢是否已存在訂單（或可略過這步直接寫入）
+                var existingOrder = await db.Orders.FindAsync(orderId);
+                if (existingOrder == null)
+                {
+                    return Content("0|ORDER_NOT_FOUND");
+                }
+
+                // ✅ 示例資料：實務上應該從暫存的購物車資料取得
+                var orderDetails = new List<OrderDetail>
+                {
+                    new OrderDetail { OrderId = orderId, ProductName = "測試商品", Quantity = 1, Unitprice = 500 }
+                };
+
+                db.OrderDetails.AddRange(orderDetails);
+                await db.SaveChangesAsync();
+
+                return Content("1|OK");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Callback 發生錯誤: " + ex.Message);
+                return Content("0|EXCEPTION");
+            }
+        }
+
         private string GenerateCheckMacValue(Dictionary<string, string> parameters)
         {
             var sorted = parameters.OrderBy(p => p.Key)
                                    .Select(p => $"{p.Key}={p.Value}")
                                    .ToList();
-
             var raw = $"HashKey={HashKey}&{string.Join("&", sorted)}&HashIV={HashIV}";
-
-            // 先用特殊規則 URL Encode，注意要先 ToLower() 再做替換
             var encoded = UrlEncodeToECPaySpec(raw).ToLower();
-
-            var result = ComputeSHA256Hash(encoded);
-
-            return result.ToUpper();
+            return ComputeSHA256Hash(encoded).ToUpper();
         }
 
         private string UrlEncodeToECPaySpec(string input)
         {
             var encoded = HttpUtility.UrlEncode(input).ToLower();
-
-            // 按綠界規範替換（順序不能亂）
             encoded = encoded.Replace("%2d", "-")
                              .Replace("%5f", "_")
                              .Replace("%2e", ".")
@@ -86,8 +116,7 @@ namespace api_backend.Controllers
                              .Replace("%2a", "*")
                              .Replace("%28", "(")
                              .Replace("%29", ")")
-                             .Replace("%20", "+");  // 空白用 + 代替
-
+                             .Replace("%20", "+");
             return encoded;
         }
 
@@ -96,9 +125,7 @@ namespace api_backend.Controllers
             using var sha256 = SHA256.Create();
             byte[] bytes = Encoding.UTF8.GetBytes(raw);
             byte[] hash = sha256.ComputeHash(bytes);
-            // 注意要回傳大寫字串
             return BitConverter.ToString(hash).Replace("-", "").ToUpper();
         }
-
     }
 }
