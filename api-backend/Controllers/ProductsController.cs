@@ -165,6 +165,30 @@ namespace api_backend.Controllers
             return Ok(products);
         }
 
+        // GET: api/Products/recommend?excludeId=73&count=3
+        [HttpGet("recommend")]
+        public IActionResult GetRecommendedProducts(int excludeId, int count = 3)
+        {
+            var products = _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.Sort)
+                .Include(p => p.ProductImages)
+                .Where(p => p.ProductsId != excludeId && p.Status == 1 && p.IsDeleted == 0)
+                .ToList()
+                .OrderBy(p => Guid.NewGuid()) // 隨機排序
+                .Take(count)
+                .Select(p => new
+                {
+                    p.ProductsId,
+                    p.Name,
+                    p.Price,
+                    ImageUrl = p.ProductImages
+                                .FirstOrDefault(img => img.IsMain == 1)?.ImageUrl ?? ""
+                });
+
+            return Ok(products);
+        }
+
         // POST: api/Products
         [HttpPost]
         public async Task<ActionResult<Product>> PostProduct(Product product)
