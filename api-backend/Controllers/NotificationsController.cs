@@ -2,6 +2,7 @@
 using api_backend.Models.DTO;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace api_backend.Controllers
 {
@@ -18,6 +19,7 @@ namespace api_backend.Controllers
 
         // 發送通知
         [HttpPost("Send")]
+        [Authorize]
         public async Task<IActionResult> SendNotification([FromBody] CreateNotificationDto dto)
         {
             var AdminId = User.Claims.FirstOrDefault(c => c.Type == "AdminId")?.Value;
@@ -100,8 +102,22 @@ namespace api_backend.Controllers
 
         // 查詢管理員通知
         [HttpGet("Admin/{adminId}")]
+        [Authorize]
         public IActionResult GetAdminNotifications(int adminId) 
         {
+            // 驗證目前登入的管理員是否為查詢的管理員
+            var currentAdminId = User.Claims.FirstOrDefault(c => c.Type == "AdminId")?.Value;
+            if (string.IsNullOrEmpty(currentAdminId) || !int.TryParse(currentAdminId, out int currentAdminIdInt) ) 
+            {
+                return Unauthorized(new {message = "無效的管理員Token"});
+            }
+
+            // 確保管理員只能查詢自己的通知
+            if (currentAdminIdInt != adminId) 
+            {
+                return Forbid();
+            }
+
             var notifications = from nr in _context.NotificationReceivers
                                 join n in _context.Notifications on nr.NotificationId equals n.NotificationId
                                 where nr.AdminId == adminId
@@ -119,11 +135,6 @@ namespace api_backend.Controllers
                                 };
             return Ok(notifications.ToList());
         }
-
-
-
-
-
 
         // 已讀通知
         [HttpPost("Read")]
