@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace api_backend.Hubs
 {
-    [Authorize] // 為整個 Hub 加上驗證
+    [Authorize] // 為整個 Hub 加上驗證~
     public class ChatHub : Hub
     {
         private static readonly ConcurrentDictionary<string, string> UserConnections = new();
@@ -69,13 +69,13 @@ namespace api_backend.Hubs
 
             _logger.LogInformation("收到使用者 {UserId} 的讯息: '{Message}'", userId, message.Message);
 
-            // 【修正】建立一个扁平结构的 messageData 物件
+            // 建立一个扁平结构的 messageData 物件
             var messageData = new
             {
                 userId, // 使用者的 ID
                 type = message.Type, // 使用前端传来的 type ("text" 或 "image")
                 message = message.Message, // 使用前端传来的 message (文字内容或图片URL)
-                timestamp = DateTime.Now // 使用 UTC 标准时间，让时区处理更标准
+                timestamp = DateTime.Now 
             };
 
             await Clients.Group("Admins").SendAsync("ReceiveMessage", messageData);
@@ -103,19 +103,21 @@ namespace api_backend.Hubs
         // ========================================================================
         // 【新增的主打商品功能方法】
         // ========================================================================
-        public async Task FeatureProduct(string productIdStr)
+        public async Task FeatureProduct(string productName) // 1. 參數名稱改變
         {
             var adminId = GetCurrentPrincipalId();
-            _logger.LogInformation("管理員 {AdminId} 嘗試主打商品 ID: {ProductId}", adminId, productIdStr);
+            _logger.LogInformation("管理員 {AdminId} 嘗試主打商品名稱: {ProductName}", adminId, productName); // 4. 日誌訊息更新
 
-            if (!int.TryParse(productIdStr, out var productId))
+            // 2. 檢查名稱是否為空
+            if (string.IsNullOrWhiteSpace(productName))
             {
-                await Clients.Caller.SendAsync("FeatureProductFailed", "無效的商品 ID 格式。");
+                await Clients.Caller.SendAsync("FeatureProductFailed", "商品名稱不能為空。");
                 return;
             }
 
+            // 3. 查詢條件從 ID 改為 Name
             var product = await _context.Products
-                .Where(p => p.ProductsId == productId)
+                .Where(p => p.Name == productName) // 產品名稱
                 .Select(p => new {
                     Id = p.ProductsId,
                     Name = p.Name,
@@ -126,13 +128,14 @@ namespace api_backend.Hubs
 
             if (product == null)
             {
-                await Clients.Caller.SendAsync("FeatureProductFailed", $"找不到 ID 為 {productId} 的商品。");
+                // 4. 錯誤訊息更新
+                await Clients.Caller.SendAsync("FeatureProductFailed", $"找不到名稱為 '{productName}' 的商品。");
                 return;
             }
 
-            // 【修改處】除了廣播給觀眾，也要傳回給呼叫者(管理者自己)
+            // 除了廣播給觀眾，也要傳回給呼叫者(管理者自己)
             await Clients.Group("LiveStreamViewers").SendAsync("ReceiveFeaturedProduct", product);
-            await Clients.Caller.SendAsync("ReceiveFeaturedProduct", product); // <--- 新增這一行
+            await Clients.Caller.SendAsync("ReceiveFeaturedProduct", product);
 
             _logger.LogInformation("已成功向所有觀眾主打商品: {ProductName}", product.Name);
         }
