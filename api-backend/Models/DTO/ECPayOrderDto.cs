@@ -3,6 +3,6 @@
     public class ECPayOrderDto
     {
         public int OrderId { get; set; }
-        public decimal PayableAmount { get; set; }
+        public int PayableAmount { get; set; }
     }
 }

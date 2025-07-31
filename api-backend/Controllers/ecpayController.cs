@@ -24,7 +24,7 @@ namespace api_backend.Controllers
         [HttpPost]
         public IActionResult CreateECPayPayment([FromBody] ECPayOrderDto dto)
         {
-            int totalAmount = (int)Math.Round(dto.PayableAmount, 0, MidpointRounding.AwayFromZero);
+            int totalAmount = dto.PayableAmount;
             if (totalAmount <= 0)
                 return BadRequest("付款金額必須大於 0");
 
