@@ -6,11 +6,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using api_backend.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace api_backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    //[Authorize]  // 加入授權檢查
     public class OrdersController : ControllerBase
     {
         private readonly TeamDb2Context _context;
@@ -29,26 +31,102 @@ namespace api_backend.Controllers
 
         // GET: api/Orders/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Order>> GetOrder(int id)
+       
+        public async Task<ActionResult<object>> GetOrder(int id)
         {
-            var order = await _context.Orders.FindAsync(id);
+            // 從 JWT claims 取得當前用戶 ID
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無法識別使用者身分。");
+            }
+
+            // 查詢訂單
+            var order = await _context.Orders
+                .Where(o => o.OrderId == id)
+                .FirstOrDefaultAsync();
 
             if (order == null)
             {
-                return NotFound();
+                return NotFound("找不到指定的訂單");
             }
 
-            return order;
+            // 確保用戶只能查看自己的訂單
+            if (order.UserId != currentUserId)
+            {
+                return Forbid("您沒有權限查看此訂單");
+            }
+
+            // 查詢用戶資料
+            var user = await _context.Users
+                .Where(u => u.UserId == order.UserId)
+                .FirstOrDefaultAsync();
+
+            if (user == null)
+            {
+                return BadRequest("找不到用戶資料");
+            }
+
+            // 查詢預設收貨地址
+            var defaultAddress = await _context.ShippingAddresses
+                .Where(sa => sa.UserId == order.UserId && sa.IsDefault && sa.DeletedAt == null)
+                .FirstOrDefaultAsync();
+
+            // 組合回傳資料
+            var result = new
+            {
+                // 訂單基本資料
+                order.OrderId,
+                order.UserId,
+                order.CartId,
+                order.Orderdate,
+                order.Location,
+                order.CouponId,
+                order.TotalAmount,
+                order.PayableAmount,
+                order.OrderStatusId,
+                order.ShippingId,
+                order.ShippingStatusId,
+                order.SupportpaymentMethodId,
+                
+                // 用戶個人資料
+                UserName = user.Name,
+                UserEmail = user.Email,
+                UserPhone = user.Phone,
+                
+                // 收貨地址資料
+                RecipientName = defaultAddress?.RecipientName,
+                RecipientPhone = defaultAddress?.PhoneNumber,
+                RecipientAddress = defaultAddress != null 
+                    ? $"{defaultAddress.City}{defaultAddress.District}{defaultAddress.AddressDetail}" 
+                    : null,
+                StoreName = defaultAddress?.StoreName
+            };
+
+            return Ok(result);
         }
 
         // PUT: api/Orders/5
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPut("{id}")]
+        [Authorize]  // 加入授權檢查
         public async Task<IActionResult> PutOrder(int id, Order order)
         {
             if (id != order.OrderId)
             {
                 return BadRequest();
+            }
+
+            // 從 JWT claims 取得當前用戶 ID
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無法識別使用者身分。");
+            }
+
+            // 確保用戶只能修改自己的訂單
+            if (order.UserId != currentUserId)
+            {
+                return Forbid("您沒有權限修改此訂單");
             }
 
             _context.Entry(order).State = EntityState.Modified;
@@ -73,10 +151,20 @@ namespace api_backend.Controllers
         }
 
         // POST: api/Orders
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
+        [Authorize]  // 加入授權檢查
         public async Task<ActionResult<Order>> PostOrder(Order order)
         {
+            // 從 JWT claims 取得當前用戶 ID
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無法識別使用者身分。");
+            }
+
+            // 確保訂單的 UserId 是當前登入的用戶
+            order.UserId = currentUserId;
+
             _context.Orders.Add(order);
             await _context.SaveChangesAsync();
 
@@ -85,12 +173,26 @@ namespace api_backend.Controllers
 
         // DELETE: api/Orders/5
         [HttpDelete("{id}")]
+        [Authorize]  // 加入授權檢查
         public async Task<IActionResult> DeleteOrder(int id)
         {
+            // 從 JWT claims 取得當前用戶 ID
+            var userIdStr = User.FindFirst("UserId")?.Value;
+            if (!int.TryParse(userIdStr, out var currentUserId))
+            {
+                return Unauthorized("無法識別使用者身分。");
+            }
+
             var order = await _context.Orders.FindAsync(id);
             if (order == null)
             {
                 return NotFound();
+            }
+
+            // 確保用戶只能刪除自己的訂單
+            if (order.UserId != currentUserId)
+            {
+                return Forbid("您沒有權限刪除此訂單");
             }
 
             _context.Orders.Remove(order);
