@@ -26,7 +26,7 @@ namespace api_backend.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "發送重設密碼郵件失敗: {Email}", toEmail);
+                _logger.LogError(ex, "發送重設密碼郵件失敗b: {Email}", toEmail);
                 return false;
             }
         }

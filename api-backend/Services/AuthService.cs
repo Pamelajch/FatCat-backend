@@ -291,16 +291,16 @@ namespace api_backend.Services
                 {
                     Console.WriteLine($"重設密碼郵件已發送給: {request.Email}");
                     Console.WriteLine($"重設連結: {resetUrl}");
+                    return true;
                 }
                 else
                 {
-                    Console.WriteLine($"發送重設密碼郵件失敗: {request.Email}");
+                    Console.WriteLine($"發送重設密碼郵件失敗a: {request.Email}");
                     // 如果郵件發送失敗，移除令牌
                     _resetTokens.Remove(token);
                     return false;
                 }
-
-                return true;
+                
             }
             catch (Exception ex)
             {
