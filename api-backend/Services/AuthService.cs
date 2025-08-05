@@ -267,6 +267,7 @@ namespace api_backend.Services
                 // 2. 檢查用戶狀態
                 if (user.Status != 1)
                 {
+                    Console.WriteLine("此帳號被停用");
                     return false; // 帳號被停用
                 }
 
