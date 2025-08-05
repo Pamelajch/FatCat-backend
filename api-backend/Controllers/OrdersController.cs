@@ -12,7 +12,6 @@ namespace api_backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    //[Authorize]  // 加入授權檢查
     public class OrdersController : ControllerBase
     {
         private readonly TeamDb2Context _context;
@@ -33,14 +32,7 @@ namespace api_backend.Controllers
         [HttpGet("{id}")]
        
         public async Task<ActionResult<object>> GetOrder(int id)
-        {
-            // 從 JWT claims 取得當前用戶 ID
-            var userIdStr = User.FindFirst("UserId")?.Value;
-            if (!int.TryParse(userIdStr, out var currentUserId))
-            {
-                return Unauthorized("無法識別使用者身分。");
-            }
-
+        {        
             // 查詢訂單
             var order = await _context.Orders
                 .Where(o => o.OrderId == id)
@@ -49,12 +41,6 @@ namespace api_backend.Controllers
             if (order == null)
             {
                 return NotFound("找不到指定的訂單");
-            }
-
-            // 確保用戶只能查看自己的訂單
-            if (order.UserId != currentUserId)
-            {
-                return Forbid("您沒有權限查看此訂單");
             }
 
             // 查詢用戶資料
@@ -108,25 +94,11 @@ namespace api_backend.Controllers
 
         // PUT: api/Orders/5
         [HttpPut("{id}")]
-        [Authorize]  // 加入授權檢查
         public async Task<IActionResult> PutOrder(int id, Order order)
         {
             if (id != order.OrderId)
             {
                 return BadRequest();
-            }
-
-            // 從 JWT claims 取得當前用戶 ID
-            var userIdStr = User.FindFirst("UserId")?.Value;
-            if (!int.TryParse(userIdStr, out var currentUserId))
-            {
-                return Unauthorized("無法識別使用者身分。");
-            }
-
-            // 確保用戶只能修改自己的訂單
-            if (order.UserId != currentUserId)
-            {
-                return Forbid("您沒有權限修改此訂單");
             }
 
             _context.Entry(order).State = EntityState.Modified;
