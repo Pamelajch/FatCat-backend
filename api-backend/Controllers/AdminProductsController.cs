@@ -61,10 +61,19 @@ namespace api_backend.Controllers
                 return NotFound();
             }
 
+            // 記錄原始狀態，用於檢查是否需要發送上架通知  by jj
+            var originalStatus = product.Status;
+
             // 切換 Status（1 = 上架, 0 = 下架）
             product.Status = (byte)(product.Status == 1 ? 0 : 1);
 
             await _context.SaveChangesAsync();
+
+            // 檢查是否從下架變為上架，如果是則發送通知  by jj
+            if (originalStatus == 0 && product.Status == 1)
+            {
+                await SendProductLaunchNotificationToAllUsers(product);
+            }
 
             return Ok(new
             {
@@ -180,6 +189,9 @@ namespace api_backend.Controllers
 
             if (product == null) return NotFound();
 
+            // 記錄原始狀態，用於檢查是否需要發送上架通知 by jj
+            var originalStatus = product.Status;
+
             // 更新基本欄位
             product.Name = dto.Name;
             product.Description = dto.Description;
@@ -190,8 +202,25 @@ namespace api_backend.Controllers
             product.SortId = dto.SortId;
             product.StockAlert = dto.StockAlert;
             product.LowerthanAlert = dto.LowerthanAlert;
+            product.UpdatedAt = DateTime.Now; //  by jj
 
             await _context.SaveChangesAsync();
+
+            // 檢查是否從下架變為上架，如果是則發送通知  by jj
+            if (originalStatus == 0 && product.Status == 1)
+            {
+                await SendProductLaunchNotificationToAllUsers(product);
+            }
+
+            // 檢查庫存是否低於警告下限
+            if (product.StockAlert && product.LowerthanAlert.HasValue)
+            {
+                if (product.Stock <= product.LowerthanAlert.Value)
+                {
+                    await SendLowStockNotificationToAdmins(product);
+                }
+            }
+
             return NoContent();
         }
 
@@ -341,6 +370,12 @@ namespace api_backend.Controllers
 
             await _context.SaveChangesAsync();
 
+            // 如果商品狀態為上架，發送通知給所有使用者  by jj
+            if (product.Status == 1)
+            {
+                await SendProductLaunchNotificationToAllUsers(product);
+            }
+
             return Ok(new { message = "商品新增成功", productId = product.ProductsId });
         }
 
@@ -372,6 +407,99 @@ namespace api_backend.Controllers
             await _context.SaveChangesAsync();
 
             return NoContent();
+        }
+
+        // 發送商品上架通知給所有使用者  by jj
+        private async Task SendProductLaunchNotificationToAllUsers(Product product)
+        {
+            try
+            {
+                // 創建通知
+                var notification = new Notification
+                {
+                    Title = "新商品上架",
+                    Description = $"新商品「{product.Name}」已上架，快來看看吧！",
+                    NotificationType = 7, // 促銷活動類型
+                    Time = DateTime.Now,
+                    AdminId = 1 // 系統管理員ID，可以根據需要調整
+                };
+
+                _context.Notifications.Add(notification);
+                await _context.SaveChangesAsync();
+
+                // 獲取所有使用者ID
+                var userIds = await _context.Users.Select(u => u.UserId).ToListAsync();
+
+                // 為每個使用者創建通知接收記錄
+                foreach (var userId in userIds)
+                {
+                    _context.NotificationReceivers.Add(new NotificationReceiver
+                    {
+                        NotificationId = notification.NotificationId,
+                        UserId = userId,
+                        IsRead = false
+                    });
+                }
+
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                // 記錄錯誤，但不影響主要的商品操作
+                Console.WriteLine($"發送商品上架通知失敗: {ex.Message}");
+            }
+        }
+
+        // 發送庫存不足警告通知給所有管理員
+        private async Task SendLowStockNotificationToAdmins(Product product)
+        {
+            try
+            {
+                // 檢查是否已經為此商品發送過庫存警告通知（避免重複發送）
+                var recentNotification = await _context.Notifications
+                    .Where(n => n.Title.Contains($"商品「{product.Name}」庫存不足"))
+                    .Where(n => n.Time >= DateTime.Now.AddHours(-24)) // 24小時內
+                    .FirstOrDefaultAsync();
+
+                if (recentNotification != null)
+                {
+                    return; // 24小時內已發送過，不重複發送
+                }
+
+                // 創建通知
+                var notification = new Notification
+                {
+                    Title = "庫存警告",
+                    Description = $"商品「{product.Name}」庫存僅剩 {product.Stock} 件，已低於警告下限 {product.LowerthanAlert} 件，請及時補貨！",
+                    NotificationType = 1, // 訂單相關類型
+                    Time = DateTime.Now,
+                    AdminId = 1 // 系統管理員ID
+                };
+
+                _context.Notifications.Add(notification);
+                await _context.SaveChangesAsync();
+
+                // 獲取所有管理員ID
+                var adminIds = await _context.Admins.Select(a => a.AdminId).ToListAsync();
+
+                // 為每個管理員創建通知接收記錄
+                foreach (var adminId in adminIds)
+                {
+                    _context.NotificationReceivers.Add(new NotificationReceiver
+                    {
+                        NotificationId = notification.NotificationId,
+                        AdminId = adminId,
+                        IsRead = false
+                    });
+                }
+
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                // 記錄錯誤，但不影響主要的商品操作
+                Console.WriteLine($"發送庫存警告通知失敗: {ex.Message}");
+            }
         }
 
         private bool ProductExists(int id)
