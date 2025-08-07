@@ -32,7 +32,7 @@ namespace api_backend.Controllers
         // API 端點 (API Endpoints)
         // ========================================================================
 
-        // GET: /api/streaming/history - 取得過去的直播紀錄 (保證可正常運作)
+        // GET: /api/streaming/history - 取得過去的直播紀錄 
         [HttpGet("history")]
         public async Task<ActionResult<IEnumerable<Livestream>>> GetStreamHistory()
         {
@@ -52,7 +52,7 @@ namespace api_backend.Controllers
             if (existingLiveStream != null) return BadRequest("已經有一場直播正在進行中。");
 
             var ivsConfig = _configuration.GetSection("IVS");
-            var newStream = new Livestream
+            var newStream = new Livestream            
             {
                 Title = request.Title,
                 StreamStatus = 1,
@@ -75,7 +75,7 @@ namespace api_backend.Controllers
             });
         }
 
-        // POST: /api/streaming/end - 管理員結束當前的直播 (保證可正常運作)
+        // POST: /api/streaming/end - 管理員結束當前的直播
         [HttpPost("end")]
         public async Task<IActionResult> EndStream()
         {
@@ -87,7 +87,7 @@ namespace api_backend.Controllers
             return Ok("直播已成功結束。");
         }
 
-        // GET: /api/streaming/current - 任何人檢查當前是否有直播 (保證可正常運作)
+        // GET: /api/streaming/current - 任何人檢查當前是否有直播
         [HttpGet("current")]
         public async Task<ActionResult<CurrentStreamDto>> GetCurrentStream()
         {
