@@ -332,9 +332,11 @@ namespace api_backend.Controllers
 
                 // 2. 調用認證服務處理忘記密碼
                 var result = await _authService.ForgotPasswordAsync(request);
+                _logger.LogInformation("AuthService.ForgotPasswordAsync returned: {Result}", result);
 
                 if (result)
                 {
+                    _logger.LogInformation("Forgot password result is true. Returning 200 OK.");
                     return Ok(new { 
                         success = true, 
                         message = "如果該電子郵件地址存在於我們的系統中，您將收到重設密碼的郵件" 
@@ -342,6 +344,7 @@ namespace api_backend.Controllers
                 }
                 else
                 {
+                    _logger.LogWarning("Forgot password result is false. Returning 400 BadRequest.");
                     return BadRequest(new { success = false, message = "處理請求時發生錯誤" });
                 }
             }
