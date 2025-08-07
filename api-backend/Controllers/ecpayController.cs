@@ -36,7 +36,7 @@ namespace api_backend.Controllers
                 { "PaymentType", "aio" },
                 { "TotalAmount", totalAmount.ToString() },
                 { "TradeDesc", "購物平台訂單付款" },
-                { "ItemName", "商品一批" },
+                { "ItemName", "肥貓麵鋪" },
                 { "ReturnURL", "https://localhost:7017/api/ecpay/callback" },
                 { "ClientBackURL", $"http://localhost:5180/checkoutfinish?orderId={dto.OrderId}" },
                 { "ChoosePayment", "Credit" },
