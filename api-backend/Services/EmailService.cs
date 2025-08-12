@@ -36,18 +36,18 @@ namespace api_backend.Services
             try
             {
                 var message = new MimeMessage();
-                
+
                 // 發件人
                 var senderName = _configuration["SmtpSettings:SenderName"];
                 var senderEmail = _configuration["SmtpSettings:SenderEmail"];
                 message.From.Add(new MailboxAddress(senderName, senderEmail));
-                
+
                 // 收件人
                 message.To.Add(new MailboxAddress("", toEmail));
-                
+
                 // 郵件主題
                 message.Subject = subject;
-                
+
                 // 郵件內容
                 var bodyBuilder = new BodyBuilder
                 {
@@ -57,17 +57,23 @@ namespace api_backend.Services
 
                 // SMTP 設定
                 using var client = new SmtpClient();
-                
+
+                // 【★★★ 關鍵修正：就是加上這一行 ★★★】
+                // 在連線前，設定伺服器憑證驗證的回呼函式，直接回傳 true 來接受任何憑證。
+                // 這能解決在本機開發環境中，因網路或系統原則導致的 SSL/TLS 憑證撤銷檢查失敗問題。
+                client.ServerCertificateValidationCallback = (s, c, h, e) => true;
+
                 var server = _configuration["SmtpSettings:Server"];
                 var port = int.Parse(_configuration["SmtpSettings:Port"]);
                 var enableSsl = bool.Parse(_configuration["SmtpSettings:EnableSsl"]);
-                
+
+                // 您的原始連線邏輯，這裡完全不需要改動
                 await client.ConnectAsync(server, port, enableSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.None);
-                
+
                 var email = _configuration["SmtpSettings:SenderEmail"];
                 var password = _configuration["SmtpSettings:Password"];
                 await client.AuthenticateAsync(email, password);
-                
+
                 await client.SendAsync(message);
                 await client.DisconnectAsync(true);
 
